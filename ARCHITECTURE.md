@@ -32,14 +32,12 @@ The direct MSIX path is important because moving the executable outside its
 package can trigger a Windows side-by-side configuration error. The cache is
 still retained for systems where direct execution is blocked.
 
-## Tauri 2 migration shell
+## Current delivery route
 
-`src-tauri` is now a buildable Tauri 2 application with the same Vite `dist`
-output, Windows NSIS/MSI targets, and a small command bridge for app info,
-environment, and empty profile state. Electron remains the compatibility
-runtime while the remaining profile IPC commands are ported from TypeScript to
-Rust. This keeps the migration incremental and preserves the validated
-Electron path during the transition.
+Electron is the formal delivery runtime for the current release. The Tauri 2
+files remain as an experimental migration branch and are not part of the core
+feature acceptance. New feature work should reuse the Electron IPC and
+TypeScript services until the real dual-instance workflow is accepted.
 
 ## Data isolation
 
@@ -50,8 +48,7 @@ Windows roaming application-data path.
 
 ## Architecture decision
 
-Rust `1.101.0`, Cargo `1.101.0`, and Tauri CLI `2.8.4` are now installed. The
-existing Electron implementation remains the production path while the Tauri
-toolchain is used for a migration spike and future packaging work. P1–P4
-service boundaries are framework-neutral and can be moved behind Tauri IPC
-without changing their data contracts.
+Rust `1.101.0`, Cargo `1.101.0`, and Tauri CLI `2.13.1` remain installed for
+future work. Electron is the production path and the only runtime targeted by
+the current feature acceptance. Tauri code is retained without further feature
+expansion during the dual-open stabilization phase.

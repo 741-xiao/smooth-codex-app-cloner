@@ -90,3 +90,9 @@ remains the compatibility runtime until that parity work is complete.
 
 - NSIS SHA-256 `224b918fbf574faa8b7d3deaa535690d8919f7a7a2dffd057c7c3525b71c3e7b`.
 - MSI SHA-256 `8aa4da57bd05597a4ff72608e65f5e2bd286aff6490bc7a39547f028b1341257`.
+
+## 2026-12-27 — Delivery route reset
+
+Electron + React + TypeScript is now the formal delivery runtime. Tauri/Rust
+code remains in the repository as an experimental fallback and will not receive
+feature expansion until the Electron dual-open workflow passes real acceptance.

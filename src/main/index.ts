@@ -21,6 +21,8 @@ import {
   reauthorizeSubscriptionProfile,
   restoreProfile,
   restoreConfigBackup,
+  restartProfile,
+  stopProfile,
   testProfileProvider,
   updateProfile
 } from "./profile-service.js";
@@ -348,6 +350,8 @@ function registerIpc(): void {
   ipcMain.handle("profiles:restore", (_event, profileId: string) => restoreProfile(profileId));
   ipcMain.handle("profiles:generate-launcher", (_event, profileId: string) => generateProfileLauncher(profileId));
   ipcMain.handle("profiles:open", (_event, profileId: string) => openProfile(profileId));
+  ipcMain.handle("profiles:stop", (_event, profileId: string) => stopProfile(profileId));
+  ipcMain.handle("profiles:restart", (_event, profileId: string) => restartProfile(profileId));
   ipcMain.handle("worktrees:list", (_event, repositoryPath: string) => listWorktrees(repositoryPath));
   ipcMain.handle("worktrees:create", (_event, input) => createWorktree(input));
   ipcMain.handle("worktrees:remove", (_event, input) => removeWorktree(input));

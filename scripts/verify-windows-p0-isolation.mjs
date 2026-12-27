@@ -9,7 +9,7 @@ const testRoot = await fs.mkdtemp(path.join(os.tmpdir(), "codex-profile-manager-
 process.env.CODEX_PROFILE_MANAGER_HOME_OVERRIDE = testRoot;
 
 const { findWindowsCodexAppxDesktopApp } = await import("../dist-electron/main/paths.js");
-const { createProfile, getRuntimeStatus, openProfile, permanentlyDeleteProfile } = await import("../dist-electron/main/profile-service.js");
+const { createProfile, getRuntimeStatus, openProfile, permanentlyDeleteProfile, restartProfile, stopProfile } = await import("../dist-electron/main/profile-service.js");
 
 const appx = findWindowsCodexAppxDesktopApp();
 if (!appx) {
@@ -50,6 +50,15 @@ try {
   const pids = matched.map((item) => item.pid);
   assert(new Set(pids).size === pids.length, "profiles should have distinct process IDs");
   assert(launches.every((launch) => typeof launch.pid === "number"), "both launches should return process IDs");
+  await stopProfile(profiles[0].id);
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  const afterStop = await getRuntimeStatus();
+  assert(afterStop.find((item) => item.profileId === profiles[0].id)?.status === "not_running", "stopping one profile should stop only that profile");
+  assert(afterStop.find((item) => item.profileId === profiles[1].id)?.status === "running", "stopping one profile should not stop the other");
+  await restartProfile(profiles[0].id);
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+  const afterRestart = await getRuntimeStatus();
+  assert(afterRestart.find((item) => item.profileId === profiles[0].id)?.status === "running", "restarted profile should be running");
   console.log(JSON.stringify({
     profileIds: profiles.map((profile) => profile.id),
     launchPids: launches.map((launch) => launch.pid),
@@ -57,7 +66,8 @@ try {
     userDataDirs: profiles.map((profile) => profile.paths.userDataDir)
   }, null, 2));
 
-  for (const pid of pids) {
+  const finalPids = afterRestart.map((item) => item.pid).filter((pid) => typeof pid === "number");
+  for (const pid of finalPids) {
     try {
       await execFileAsync("taskkill.exe", ["/PID", String(pid), "/T", "/F"]);
     } catch {

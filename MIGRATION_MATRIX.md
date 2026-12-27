@@ -11,13 +11,13 @@ provide feature parity.
 | `app_info` | `app:get-info` | Partial | Tauri runtime | Tauri bundle starts |
 | `environment_get` | `environment:get` | Partial | Windows detection, Codex CLI | Current implementation reports only Tauri runtime |
 | `profiles_list` | `profiles:list` | Partial | JSON registry, app-data path | Rust registry list implemented, profile creation acceptance pending |
-| `profiles_runtime` | `profiles:runtime` | Partial | PowerShell process inspection | Runtime matching implemented, concurrent Tauri P0 pending |
+| `profiles_runtime` | `profiles:runtime` | Partial | PowerShell process inspection | Runtime matching and Electron stop/restart acceptance pass |
 | `announcement_get` | `app:get-announcement` | Stub | Cache/update service | Returns no announcement |
 
 | `create_profile` | `profiles:create` | Partial | Registry, filesystem, DPAPI secret store | Rust creation and DPAPI write compile; real Tauri profile acceptance pending |
 | `delete_profile` / `restore_profile` | `profiles:delete` / `profiles:restore` | Partial | Registry | Rust status transitions implemented |
 | `permanently_delete_profile` | `profiles:delete-permanently` | Partial | Safe filesystem deletion | Rust deletion implemented, safety regression pending |
-| `open_profile` | `profiles:open` | Partial | Windows process launch | Direct Codex launch implemented, provider secret injection pending |
+| `open_profile` | `profiles:open` | Partial | Windows process launch | Direct launch, stop and restart implemented in Electron; provider secret injection pending |
 
 ## Core Electron handlers
 

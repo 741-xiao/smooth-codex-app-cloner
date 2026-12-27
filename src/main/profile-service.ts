@@ -1,7 +1,8 @@
-import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
+import { execFile, spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 import nodeFs from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 import { inheritDefaultCodexHomeResources, listConfigBackups as listProfileConfigBackups, repairProfileGlobalState, restoreConfigBackup as restoreProfileConfigBackup, syncSessionHistory, writeCodexAuth, writeCodexConfig } from "./codex-config.js";
 import { createProfileRecord, findProfile, listProfiles, removeProfileRecord, repairProfileCodexAppPath, restoreProfileRecord, softDeleteProfile, updateProfileLaunchMetadata, updateProfileRecord } from "./registry.js";
 import { generateLauncher } from "./launcher.js";
@@ -16,6 +17,8 @@ import { cancelSubscriptionAuthorization, getAuthorizedSubscriptionConfig } from
 import type { ConfigBackupInfo, CreateProfileInput, CreateProfileResult, LauncherResult, ManagedProfile, ProfileProviderModelsInput, ProfileProviderTestInput, ProfileRuntimeInfo, ProviderModelsResult, ProviderTestResult, ReauthorizeSubscriptionProfileInput, RestoreConfigBackupInput, RestoreConfigBackupResult, SessionHistorySyncResolvedSource, UpdateProfileInput, UpdateProfileResult } from "../shared/types.js";
 
 export { listProfiles };
+
+const execFileAsync = promisify(execFile);
 
 interface LaunchCommand {
   command: string;
@@ -399,6 +402,26 @@ export async function openProfile(profileId: string): Promise<{ pid: number | nu
     await launchLog.append("openProfile failed", serializeError(error));
     throw error;
   }
+}
+
+export async function stopProfile(profileId: string): Promise<{ ok: true }> {
+  const profile = await mustFindProfile(profileId);
+  const runtime = (await getRuntimeStatus()).find((item) => item.profileId === profileId);
+  if (runtime?.pid) {
+    if (getRuntimePlatform() === "win32") {
+      await execFileAsync("taskkill.exe", ["/PID", String(runtime.pid), "/T", "/F"]);
+    } else {
+      try { process.kill(-runtime.pid, "SIGTERM"); } catch { try { process.kill(runtime.pid, "SIGTERM"); } catch {} }
+    }
+  }
+  await updateProfileLaunchMetadata(profile.id, null);
+  return { ok: true };
+}
+
+export async function restartProfile(profileId: string): Promise<{ pid: number | null }> {
+  await stopProfile(profileId);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  return openProfile(profileId);
 }
 
 async function spawnDesktopProcessWithFallback(

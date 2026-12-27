@@ -395,6 +395,8 @@ export interface CodexApi {
   restoreProfile(profileId: string): Promise<{ ok: true }>;
   generateLauncher(profileId: string): Promise<LauncherResult>;
   openProfile(profileId: string): Promise<{ pid: number | null }>;
+  stopProfile(profileId: string): Promise<{ ok: true }>;
+  restartProfile(profileId: string): Promise<{ pid: number | null }>;
   listWorktrees(repositoryPath: string): Promise<WorktreeInfo[]>;
   createWorktree(input: CreateWorktreeInput): Promise<WorktreeInfo>;
   removeWorktree(input: RemoveWorktreeInput): Promise<{ ok: true }>;

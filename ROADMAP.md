@@ -10,7 +10,13 @@
   runtime PIDs.
 - Keep tests isolated from the user's real registry and secret store.
 
-## P1 core system — foundation implemented
+## Current delivery strategy
+
+Electron + React + TypeScript is the formal runtime until real dual-instance
+acceptance passes. Tauri/Rust remains preserved for later evaluation and is
+not receiving feature work during this phase.
+
+## P1 core system — current priority
 
 - Add a first-class environment check page with installation source, version,
   executable, cache state, and actionable diagnostics.
@@ -20,10 +26,10 @@
   schema versioning.
 - Review packaging prerequisites and restore blocked Electron/esbuild install
   scripts in a controlled build environment.
-- Agent, Worktree, session, metrics, Skills, MCP, and config IPC services now
-  exist with temporary-root verification.
+- Prioritize real Profile, authentication, Provider, configuration, and process
+  lifecycle behavior in the existing Electron path.
 
-## P2 advanced features — foundation implemented
+## P2 advanced features — after dual-open acceptance
 
 - Add scheduler and Agent DAG execution backed by an explicit state machine.
 - Add Git Worktree lifecycle management with pre-merge checks.
@@ -32,12 +38,12 @@
 - A persisted Agent DAG runner, Worktree service, unified session index, and
   metrics snapshot are now available through IPC and the Advanced page.
 
-## P3 and P4 productization — foundation implemented
+## P3 and P4 productization — after core acceptance
 
 - Complete internationalization and accessibility review.
 - Add backup, restore, diagnostics export, and security regression suites.
 - Produce reproducible Windows installers and document signing status.
-- Revisit Tauri 2 migration after the Electron behavior is fully specified.
+- Revisit Tauri 2 only after Electron dual-open behavior is fully accepted.
 - Skills/MCP discovery, config editing with backups, and release evidence are
   now exposed. Tauri migration, schema validation, approval UX, signing, and
   production provider telemetry remain the release gate.
