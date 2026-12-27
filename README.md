@@ -4,15 +4,15 @@
 
 **Codex Multi Launcher (Codex 多开助手)** is a desktop profile manager for running multiple isolated Codex / ChatGPT windows on macOS and Windows. Each profile can use a separate ChatGPT account, API key, Base URL, model, app data directory, and selected conversation history.
 
-[![Latest release](https://img.shields.io/github/v/release/JqyModi/codex-multi-launcher?display_name=tag)](https://github.com/JqyModi/codex-multi-launcher/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/JqyModi/codex-multi-launcher/total)](https://github.com/JqyModi/codex-multi-launcher/releases)
-[![Issues](https://img.shields.io/github/issues/JqyModi/codex-multi-launcher)](https://github.com/JqyModi/codex-multi-launcher/issues)
+[![Latest release](https://img.shields.io/github/v/release/741-xiao/smooth-codex-app-cloner?display_name=tag)](https://github.com/741-xiao/smooth-codex-app-cloner/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/741-xiao/smooth-codex-app-cloner/total)](https://github.com/741-xiao/smooth-codex-app-cloner/releases)
+[![Issues](https://img.shields.io/github/issues/741-xiao/smooth-codex-app-cloner)](https://github.com/741-xiao/smooth-codex-app-cloner/issues)
 
 - [Product website](https://jqymodi.github.io/codex-multi-launcher/)
-- [Download the latest release](https://github.com/JqyModi/codex-multi-launcher/releases/latest)
+- [Download the latest release](https://github.com/741-xiao/smooth-codex-app-cloner/releases/latest)
 - [User guide](https://jqymodi.github.io/codex-multi-launcher/manual.html)
 - [Subscription service guide](https://jqymodi.github.io/codex-multi-launcher/subscription.html)
-- [Report an issue](https://github.com/JqyModi/codex-multi-launcher/issues)
+- [Report an issue](https://github.com/741-xiao/smooth-codex-app-cloner/issues)
 
 ![Codex Multi Launcher dashboard](https://raw.githubusercontent.com/JqyModi/codex-multi-launcher/main/user-manual-assets/01-dashboard.png)
 

@@ -41,16 +41,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const { autoUpdater } = electronUpdater;
 const APP_LINKS = {
-  authorUrl: "https://github.com/JqyModi",
-  repositoryUrl: "https://github.com/JqyModi/codex-multi-launcher",
-  releasesUrl: "https://github.com/JqyModi/codex-multi-launcher/releases/latest",
-  issuesUrl: "https://github.com/JqyModi/codex-multi-launcher/issues",
-  sponsorUrl: "https://github.com/sponsors/JqyModi",
-  productPageUrl: "https://jqymodi.github.io/codex-multi-launcher/"
+  authorUrl: "https://github.com/741-xiao",
+  repositoryUrl: "https://github.com/741-xiao/smooth-codex-app-cloner",
+  releasesUrl: "https://github.com/741-xiao/smooth-codex-app-cloner/releases/latest",
+  issuesUrl: "https://github.com/741-xiao/smooth-codex-app-cloner/issues",
+  sponsorUrl: "https://github.com/741-xiao",
+  productPageUrl: "https://github.com/741-xiao/smooth-codex-app-cloner"
 };
 const UPDATE_FEED_URL = process.env.CODEX_PROFILE_MANAGER_UPDATE_URL?.trim();
 const ANNOUNCEMENTS_URL = process.env.CODEX_PROFILE_MANAGER_ANNOUNCEMENTS_URL?.trim()
-  || "https://jqymodi.github.io/codex-multi-launcher/announcements.json";
+  || "https://raw.githubusercontent.com/741-xiao/smooth-codex-app-cloner/main/announcements.json";
 let pendingOpenProfileId = getOpenProfileArg(process.argv);
 
 if (UPDATE_FEED_URL) {
@@ -255,7 +255,7 @@ function registerIpc(): void {
   ipcMain.handle("app:get-info", () => ({
     name: APP_NAME,
     version: app.getVersion(),
-    author: "Modi",
+    author: "smooth",
     ...APP_LINKS
   }));
   ipcMain.handle("app:get-announcement", (_event, locale?: AnnouncementLocale) => getAnnouncement(normalizeUiLanguage(locale ?? app.getLocale())));
@@ -723,7 +723,7 @@ async function checkForPackagedUpdates(currentVersion: string) {
 
 async function checkGitHubRelease(currentVersion: string) {
   try {
-    const response = await fetch("https://api.github.com/repos/JqyModi/codex-multi-launcher/releases/latest", {
+    const response = await fetch("https://api.github.com/repos/741-xiao/smooth-codex-app-cloner/releases/latest", {
       headers: {
         Accept: "application/vnd.github+json",
         "User-Agent": `codex-profile-manager/${currentVersion}`

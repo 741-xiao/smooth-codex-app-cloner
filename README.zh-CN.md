@@ -4,15 +4,15 @@
 
 **Codex 多开助手**是一款支持 macOS 和 Windows 的 Codex / ChatGPT 桌面多开与配置管理工具。每个配置都可以使用独立的 ChatGPT 账号、API Key、接口地址、模型、应用数据和指定历史对话。
 
-[![最新版本](https://img.shields.io/github/v/release/JqyModi/codex-multi-launcher?display_name=tag)](https://github.com/JqyModi/codex-multi-launcher/releases/latest)
-[![累计下载](https://img.shields.io/github/downloads/JqyModi/codex-multi-launcher/total)](https://github.com/JqyModi/codex-multi-launcher/releases)
-[![问题反馈](https://img.shields.io/github/issues/JqyModi/codex-multi-launcher)](https://github.com/JqyModi/codex-multi-launcher/issues)
+[![最新版本](https://img.shields.io/github/v/release/741-xiao/smooth-codex-app-cloner?display_name=tag)](https://github.com/741-xiao/smooth-codex-app-cloner/releases/latest)
+[![累计下载](https://img.shields.io/github/downloads/741-xiao/smooth-codex-app-cloner/total)](https://github.com/741-xiao/smooth-codex-app-cloner/releases)
+[![问题反馈](https://img.shields.io/github/issues/741-xiao/smooth-codex-app-cloner)](https://github.com/741-xiao/smooth-codex-app-cloner/issues)
 
 - [产品官网](https://jqymodi.github.io/codex-multi-launcher/)
-- [下载最新版](https://github.com/JqyModi/codex-multi-launcher/releases/latest)
+- [下载最新版](https://github.com/741-xiao/smooth-codex-app-cloner/releases/latest)
 - [查看用户手册](https://jqymodi.github.io/codex-multi-launcher/manual.html)
 - [订阅服务图文教程](https://jqymodi.github.io/codex-multi-launcher/subscription.html)
-- [反馈问题](https://github.com/JqyModi/codex-multi-launcher/issues)
+- [反馈问题](https://github.com/741-xiao/smooth-codex-app-cloner/issues)
 
 ![Codex 多开助手工作台](https://raw.githubusercontent.com/JqyModi/codex-multi-launcher/main/user-manual-assets/01-dashboard.png)
 

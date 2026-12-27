@@ -11,7 +11,7 @@
       "title": "v0.1.9 已发布：新增订阅服务一键接入",
       "description": "更新后可在创建 Profile 时选择订阅服务，完成注册、购买和授权后直接使用；原有 API Key 与 ChatGPT 账号模式不受影响。",
       "ctaText": "下载 v0.1.9",
-      "ctaUrl": "https://github.com/JqyModi/codex-multi-launcher/releases/latest",
+      "ctaUrl": "https://github.com/741-xiao/smooth-codex-app-cloner/releases/latest",
       "translations": {
         "zh": {
           "label": "版本更新",
@@ -49,7 +49,7 @@
       "title": "订阅服务已上线：不用填写 API Key，授权后直接使用",
       "description": "创建 Profile 时选择订阅服务，可使用支付宝、微信支付或国际银行卡购买套餐。点击查看注册、支付、续期和更换套餐的完整图文教程。",
       "ctaText": "查看使用教程",
-      "ctaUrl": "https://jqymodi.github.io/codex-multi-launcher/subscription.html",
+      "ctaUrl": "https://github.com/741-xiao/smooth-codex-app-cloner",
       "translations": {
         "zh": {
           "label": "新功能",

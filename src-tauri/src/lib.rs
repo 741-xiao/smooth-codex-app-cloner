@@ -32,13 +32,13 @@ fn app_info() -> serde_json::Value {
     serde_json::json!({
       "name": "smooth",
       "version": env!("CARGO_PKG_VERSION"),
-      "author": "Modi",
-      "authorUrl": "https://github.com/JqyModi",
-      "repositoryUrl": "https://github.com/JqyModi/codex-multi-launcher",
-      "releasesUrl": "https://github.com/JqyModi/codex-multi-launcher/releases/latest",
-      "issuesUrl": "https://github.com/JqyModi/codex-multi-launcher/issues",
-      "sponsorUrl": "https://github.com/sponsors/JqyModi",
-      "productPageUrl": "https://jqymodi.github.io/codex-multi-launcher/"
+      "author": "smooth",
+      "authorUrl": "https://github.com/741-xiao",
+      "repositoryUrl": "https://github.com/741-xiao/smooth-codex-app-cloner",
+      "releasesUrl": "https://github.com/741-xiao/smooth-codex-app-cloner/releases/latest",
+      "issuesUrl": "https://github.com/741-xiao/smooth-codex-app-cloner/issues",
+      "sponsorUrl": "https://github.com/741-xiao",
+      "productPageUrl": "https://github.com/741-xiao/smooth-codex-app-cloner"
     })
 }
 

@@ -2,8 +2,8 @@ appId: local.codex.multiopen.helper
 productName: smooth
 publish:
   provider: github
-  owner: JqyModi
-  repo: codex-multi-launcher
+  owner: 741-xiao
+  repo: smooth-codex-app-cloner
 directories:
   output: dist-app
 files:
