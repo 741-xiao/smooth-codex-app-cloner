@@ -44,14 +44,21 @@ import type {
   SubscriptionAuthorizationSession,
   SubscriptionAuthorizationStatus,
   UpdateDownloadEvent,
-  UpdateCheckResult
+  UpdateCheckResult,
+  AgentRun,
+  MetricsSnapshot,
+  SessionSummary,
+  SkillInfo,
+  McpServerInfo,
+  WorktreeInfo
 } from "../shared/types";
 import { RU_TEXT } from "./locales/ru";
 
 type WizardStep = "profile" | "provider" | "test" | "launcher" | "generate";
 type Language = "zh" | "en" | "ru";
-type ActiveView = "dashboard" | "profile" | "settings";
+type ActiveView = "dashboard" | "profile" | "advanced" | "settings";
 type SettingsTab = "general" | "about";
+type AdvancedTab = "agents" | "worktrees" | "sessions" | "metrics" | "skills";
 
 const WIZARD_STEPS: WizardStep[] = ["profile", "provider", "test", "launcher", "generate"];
 const DEFAULT_PROFILE_COLOR = "#34C759";
@@ -326,6 +333,7 @@ const TEXT: Record<Language, Record<string, string>> = {
     open: "Open",
     about: "About",
     settings: "Settings",
+    advanced: "Advanced",
     general: "General",
     language: "Language",
     chinese: "Chinese",
@@ -520,6 +528,7 @@ const DEFAULT_FORM = {
 
 export function App() {
   const [activeView, setActiveView] = useState<ActiveView>("dashboard");
+  const [advancedTab, setAdvancedTab] = useState<AdvancedTab>("agents");
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("about");
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [announcement, setAnnouncement] = useState<AnnouncementItem | null>(null);
@@ -1214,6 +1223,10 @@ export function App() {
           )}
         </div>
         <div className="sidebar-footer">
+          <button className={`sidebar-nav-button ${activeView === "advanced" ? "selected" : ""}`} onClick={() => setActiveView("advanced")} type="button">
+            <Rocket size={15} />
+            <span>{t.advanced ?? "Advanced"}</span>
+          </button>
           <button className={`sidebar-nav-button ${activeView === "settings" ? "selected" : ""}`} onClick={() => setActiveView("settings")} type="button">
             <Settings size={15} />
             <span>{t.settings}</span>
@@ -1225,8 +1238,8 @@ export function App() {
         {activeView !== "settings" ? (
           <header className="toolbar">
             <div>
-              <h2>{activeView === "dashboard" ? t.dashboardTitle : selectedProfile?.name ?? t.profileDetailTitle}</h2>
-              <p>{activeView === "dashboard" ? t.dashboardSubtitle : selectedProfile ? t.profileDetailSubtitle : t.pickProfile}</p>
+              <h2>{activeView === "dashboard" ? t.dashboardTitle : activeView === "advanced" ? (t.advanced ?? "Advanced") : selectedProfile?.name ?? t.profileDetailTitle}</h2>
+              <p>{activeView === "dashboard" ? t.dashboardSubtitle : activeView === "advanced" ? "Agents, Worktrees, sessions, metrics, and Skills/MCP" : selectedProfile ? t.profileDetailSubtitle : t.pickProfile}</p>
             </div>
             {activeView === "dashboard" ? (
               <>
@@ -1258,6 +1271,8 @@ export function App() {
             onSetSettingsTab={setSettingsTab}
             onSimulateUpdate={simulateUpdateAvailable}
           />
+        ) : activeView === "advanced" ? (
+          <AdvancedPage tab={advancedTab} onTabChange={setAdvancedTab} />
         ) : activeView === "dashboard" ? (
           <>
             {announcement ? (
@@ -2784,6 +2799,76 @@ function ColorReviewRow({ color, label }: { color: string; label: string }) {
         <code>{color}</code>
       </div>
     </div>
+  );
+}
+
+function AdvancedPage({ tab, onTabChange }: { tab: AdvancedTab; onTabChange: (tab: AdvancedTab) => void }) {
+  const [agentRuns, setAgentRuns] = useState<AgentRun[]>([]);
+  const [worktrees, setWorktrees] = useState<WorktreeInfo[]>([]);
+  const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [metrics, setMetrics] = useState<MetricsSnapshot | null>(null);
+  const [skills, setSkills] = useState<SkillInfo[]>([]);
+  const [mcp, setMcp] = useState<McpServerInfo[]>([]);
+  const [repositoryPath, setRepositoryPath] = useState(".");
+  const [projectPath, setProjectPath] = useState(".");
+  const [busy, setBusy] = useState(false);
+
+  async function refreshCurrent() {
+    setBusy(true);
+    try {
+      if (tab === "agents") setAgentRuns(await window.codexProfileManager.listAgentRuns());
+      if (tab === "worktrees") setWorktrees(await window.codexProfileManager.listWorktrees(repositoryPath));
+      if (tab === "sessions") setSessions(await window.codexProfileManager.listSessions({ limit: 200 }));
+      if (tab === "metrics") setMetrics(await window.codexProfileManager.getMetricsSnapshot());
+      if (tab === "skills") {
+        setSkills(await window.codexProfileManager.listSkills());
+        setMcp(await window.codexProfileManager.listMcpServers());
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => { void refreshCurrent(); }, [tab]);
+
+  async function createRun() {
+    const run = await window.codexProfileManager.createAgentRun({
+      name: `Agent run ${new Date().toLocaleString()}`,
+      projectPath,
+      tasks: [{ id: "task-1", title: "Plan", prompt: "Inspect the project and report the next safe implementation step.", role: "Planner" }]
+    });
+    await window.codexProfileManager.startAgentRun(run.id);
+    await refreshCurrent();
+  }
+
+  return (
+    <section className="panel advanced-panel">
+      <div className="advanced-tabs">
+        {(["agents", "worktrees", "sessions", "metrics", "skills"] as AdvancedTab[]).map((item) => (
+          <button className={`button ${tab === item ? "primary" : "secondary"}`} key={item} onClick={() => onTabChange(item)} type="button">{item}</button>
+        ))}
+      </div>
+      <div className="advanced-toolbar">
+        <button className="button secondary" disabled={busy} onClick={() => void refreshCurrent()} type="button"><RefreshCcw size={15} />Refresh</button>
+      </div>
+      {tab === "agents" ? (
+        <div className="advanced-grid">
+          <div className="advanced-card">
+            <h3>Agent DAG scheduler</h3>
+            <p>Create a persisted task run. Tasks can later be expanded with dependencies, roles, profiles, and worktrees.</p>
+            <label>Project path<input value={projectPath} onChange={(event) => setProjectPath(event.target.value)} /></label>
+            <button className="button primary" onClick={() => void createRun()} type="button"><Play size={15} />Start run</button>
+          </div>
+          <div className="advanced-card"><h3>Runs</h3>{agentRuns.length === 0 ? <p>No runs yet.</p> : agentRuns.map((run) => <div className="advanced-row" key={run.id}><strong>{run.name}</strong><span>{run.state}</span><small>{run.tasks.length} tasks</small></div>)}</div>
+        </div>
+      ) : null}
+      {tab === "worktrees" ? (
+        <div className="advanced-card"><h3>Git Worktrees</h3><label>Repository path<input value={repositoryPath} onChange={(event) => setRepositoryPath(event.target.value)} /></label>{worktrees.length === 0 ? <p>No worktrees found.</p> : worktrees.map((item) => <div className="advanced-row" key={item.path}><strong>{item.branch ?? "detached"}</strong><code>{item.path}</code><span>{item.head.slice(0, 8)}</span></div>)}</div>
+      ) : null}
+      {tab === "sessions" ? <div className="advanced-card"><h3>Unified sessions</h3>{sessions.length === 0 ? <p>No sessions found.</p> : sessions.map((session) => <div className="advanced-row" key={session.path}><strong>{session.title ?? session.id}</strong><span>{session.profileName ?? "default"}</span><button className="button secondary compact" onClick={() => void window.codexProfileManager.exportSession({ sessionPath: session.path, format: "markdown" })} type="button">Export</button></div>)}</div> : null}
+      {tab === "metrics" ? <div className="advanced-grid"><div className="advanced-card"><h3>Totals</h3><strong>{metrics?.totals.launches ?? 0}</strong><span> launches</span><br /><strong>{metrics?.totals.sessions ?? 0}</strong><span> sessions</span><br /><strong>{metrics?.totals.runningProfiles ?? 0}</strong><span> running</span></div><div className="advanced-card"><h3>Profiles</h3>{metrics?.profiles.map((item) => <div className="advanced-row" key={item.profileId}><strong>{item.profileName}</strong><span>{item.launches} launches</span><span>{item.sessions} sessions</span></div>)}</div></div> : null}
+      {tab === "skills" ? <div className="advanced-grid"><div className="advanced-card"><h3>Skills</h3>{skills.length === 0 ? <p>No Skills discovered.</p> : skills.map((item) => <div className="advanced-row" key={`${item.scope}:${item.path}`}><strong>{item.name}</strong><span>{item.scope}</span><small>{item.description ?? ""}</small></div>)}</div><div className="advanced-card"><h3>MCP servers</h3>{mcp.length === 0 ? <p>No MCP servers discovered.</p> : mcp.map((item) => <div className="advanced-row" key={`${item.profileId}:${item.name}`}><strong>{item.name}</strong><span>{item.command ?? "unknown"}</span><small>{item.enabled ? "enabled" : "disabled"}</small></div>)}</div></div> : null}
+    </section>
   );
 }
 

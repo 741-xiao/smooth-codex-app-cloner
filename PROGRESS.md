@@ -43,3 +43,38 @@
 - Real ChatGPT account OAuth and provider network acceptance remain pending
   because no user credentials or provider API key were supplied.
 - The current product implementation remains Electron-based.
+
+## 2026-12-27 — P1–P4 service foundation
+
+### Toolchain
+
+- Rust `1.101.0` and Cargo `1.101.0` installed through rustup.
+- Tauri CLI `2.8.4` installed through the official npm distribution after the
+  source build ran out of disk space.
+- The generated AppX cache was removed to free disk space. Direct MSIX launch
+  remains the preferred P0 path and the cache can be recreated when needed.
+
+### Implemented
+
+- Persisted Agent DAG runs with task states, dependencies, pause/cancel, output,
+  and Codex CLI execution.
+- Git Worktree listing, creation, diff, commit, and safe removal.
+- Unified session indexing and JSONL/Markdown export.
+- Profile launch/session metrics snapshot.
+- Skills and MCP discovery from Codex homes and config files.
+- Config read/write with a manual backup before every write.
+- New Advanced UI page exposing Agents, Worktrees, Sessions, Metrics, and
+  Skills/MCP.
+- `npm run verify:platform-services` covering the new backend services.
+
+### Validation
+
+- TypeScript checks and production build pass after the P1–P4 foundation.
+- P0 Windows checks and `verify:platform-services` pass.
+
+### Remaining product work
+
+- Tauri production migration and signed packaging are still outstanding.
+- Agent approval prompts, distributed scheduling, full config schema validation,
+  and provider token/cost telemetry need deeper integration with Codex App
+  Server and real provider responses.

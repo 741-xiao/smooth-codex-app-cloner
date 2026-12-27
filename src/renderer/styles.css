@@ -2665,3 +2665,13 @@ code {
   background: #edf4ff;
   box-shadow: 0 14px 34px rgb(37 99 235 / 14%);
 }
+.advanced-panel { display: flex; flex-direction: column; gap: 18px; }
+.advanced-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.advanced-toolbar { display: flex; justify-content: flex-end; }
+.advanced-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.advanced-card { border: 1px solid rgb(31 36 48 / 12%); border-radius: 14px; padding: 16px; background: rgb(255 255 255 / 82%); }
+.advanced-card h3 { margin: 0 0 8px; }
+.advanced-card label { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+.advanced-card input { width: 100%; }
+.advanced-row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(80px, auto) minmax(80px, auto); gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid rgb(31 36 48 / 10%); }
+.advanced-row code, .advanced-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

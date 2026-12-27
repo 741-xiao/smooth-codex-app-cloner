@@ -395,4 +395,179 @@ export interface CodexApi {
   restoreProfile(profileId: string): Promise<{ ok: true }>;
   generateLauncher(profileId: string): Promise<LauncherResult>;
   openProfile(profileId: string): Promise<{ pid: number | null }>;
+  listWorktrees(repositoryPath: string): Promise<WorktreeInfo[]>;
+  createWorktree(input: CreateWorktreeInput): Promise<WorktreeInfo>;
+  removeWorktree(input: RemoveWorktreeInput): Promise<{ ok: true }>;
+  getWorktreeDiff(input: WorktreeDiffInput): Promise<string>;
+  commitWorktree(input: CommitWorktreeInput): Promise<{ hash: string }>;
+  mergeWorktree(input: MergeWorktreeInput): Promise<{ hash: string }>;
+  listAgentRuns(): Promise<AgentRun[]>;
+  createAgentRun(input: CreateAgentRunInput): Promise<AgentRun>;
+  startAgentRun(runId: string): Promise<AgentRun>;
+  pauseAgentRun(runId: string): Promise<AgentRun>;
+  cancelAgentRun(runId: string): Promise<AgentRun>;
+  getAgentRun(runId: string): Promise<AgentRun | null>;
+  listSessions(input?: ListSessionsInput): Promise<SessionSummary[]>;
+  exportSession(input: ExportSessionInput): Promise<{ path: string }>;
+  getMetricsSnapshot(): Promise<MetricsSnapshot>;
+  listSkills(input?: ListSkillsInput): Promise<SkillInfo[]>;
+  listMcpServers(input?: ListMcpServersInput): Promise<McpServerInfo[]>;
+  readConfig(profileId: string): Promise<ConfigDocument>;
+  writeConfig(input: WriteConfigInput): Promise<ConfigDocument>;
+}
+
+export type AgentRunState = "PENDING" | "READY" | "RUNNING" | "WAITING_APPROVAL" | "PAUSED" | "SUCCESS" | "FAILED" | "CANCELED";
+
+export interface AgentTaskSpec {
+  id: string;
+  title: string;
+  prompt: string;
+  dependsOn?: string[];
+  role?: string;
+  profileId?: string;
+  worktreePath?: string;
+  command?: string;
+}
+
+export interface AgentTaskRecord extends AgentTaskSpec {
+  state: AgentRunState;
+  startedAt: string | null;
+  finishedAt: string | null;
+  exitCode: number | null;
+  output: string;
+  error: string | null;
+}
+
+export interface AgentRun {
+  id: string;
+  name: string;
+  state: AgentRunState;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  projectPath: string;
+  tasks: AgentTaskRecord[];
+}
+
+export interface CreateAgentRunInput {
+  name: string;
+  projectPath: string;
+  tasks: AgentTaskSpec[];
+}
+
+export interface WorktreeInfo {
+  path: string;
+  head: string;
+  branch: string | null;
+  detached: boolean;
+  locked: boolean;
+  prunable: boolean;
+}
+
+export interface CreateWorktreeInput {
+  repositoryPath: string;
+  worktreePath: string;
+  branch: string;
+  createBranch?: boolean;
+  startPoint?: string;
+}
+
+export interface RemoveWorktreeInput {
+  repositoryPath: string;
+  worktreePath: string;
+  force?: boolean;
+}
+
+export interface WorktreeDiffInput {
+  worktreePath: string;
+  staged?: boolean;
+}
+
+export interface CommitWorktreeInput {
+  worktreePath: string;
+  message: string;
+}
+
+export interface MergeWorktreeInput {
+  repositoryPath: string;
+  branch: string;
+  message?: string;
+}
+
+export interface SessionSummary {
+  id: string;
+  profileId: string | null;
+  profileName: string | null;
+  codexHome: string;
+  path: string;
+  cwd: string | null;
+  title: string | null;
+  updatedAt: string | null;
+  providerId: string | null;
+}
+
+export interface ListSessionsInput {
+  profileId?: string;
+  query?: string;
+  limit?: number;
+}
+
+export interface ExportSessionInput {
+  sessionPath: string;
+  format: "jsonl" | "markdown";
+  destinationPath?: string;
+}
+
+export interface MetricsSnapshot {
+  generatedAt: string;
+  profiles: Array<{
+    profileId: string;
+    profileName: string;
+    launches: number;
+    lastLaunchAt: string | null;
+    running: boolean;
+    sessions: number;
+  }>;
+  totals: {
+    launches: number;
+    sessions: number;
+    runningProfiles: number;
+  };
+}
+
+export interface SkillInfo {
+  name: string;
+  path: string;
+  scope: "default" | "profile";
+  profileId?: string;
+  description: string | null;
+}
+
+export interface ListSkillsInput {
+  profileId?: string;
+}
+
+export interface McpServerInfo {
+  name: string;
+  profileId: string | null;
+  codexHome: string;
+  command: string | null;
+  args: string[];
+  enabled: boolean;
+}
+
+export interface ListMcpServersInput {
+  profileId?: string;
+}
+
+export interface ConfigDocument {
+  profileId: string;
+  path: string;
+  content: string;
+  updatedAt: string | null;
+}
+
+export interface WriteConfigInput {
+  profileId: string;
+  content: string;
 }

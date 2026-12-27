@@ -25,6 +25,12 @@ import {
   updateProfile
 } from "./profile-service.js";
 import { listProviderModels, testProvider } from "./provider-test.js";
+import { createWorktree, commitWorktree, getWorktreeDiff, listWorktrees, mergeWorktree, removeWorktree } from "./worktree-service.js";
+import { cancelAgentRun, createAgentRun, getAgentRun, listAgentRuns, pauseAgentRun, startAgentRun } from "./agent-scheduler.js";
+import { exportSession, listSessions } from "./session-service.js";
+import { getMetricsSnapshot } from "./metrics-service.js";
+import { listMcpServers, listSkills } from "./skills-service.js";
+import { readConfig, writeConfig } from "./config-service.js";
 import { cancelSubscriptionAuthorization, pollSubscriptionAuthorization, startSubscriptionAuthorization, trackDesktopGrowthEvent } from "./subscription-auth.js";
 import type { AnnouncementItem, AnnouncementLocale, AnnouncementPlatform, AnnouncementResult, AnnouncementTranslation, CreateProfileInput, ProfileProviderModelsInput, ProfileProviderTestInput, ProviderModelsInput, ProviderTestInput, ReauthorizeSubscriptionProfileInput, RestoreConfigBackupInput, UpdateDownloadEvent, UpdateProfileInput } from "../shared/types.js";
 
@@ -341,6 +347,25 @@ function registerIpc(): void {
   ipcMain.handle("profiles:restore", (_event, profileId: string) => restoreProfile(profileId));
   ipcMain.handle("profiles:generate-launcher", (_event, profileId: string) => generateProfileLauncher(profileId));
   ipcMain.handle("profiles:open", (_event, profileId: string) => openProfile(profileId));
+  ipcMain.handle("worktrees:list", (_event, repositoryPath: string) => listWorktrees(repositoryPath));
+  ipcMain.handle("worktrees:create", (_event, input) => createWorktree(input));
+  ipcMain.handle("worktrees:remove", (_event, input) => removeWorktree(input));
+  ipcMain.handle("worktrees:diff", (_event, input) => getWorktreeDiff(input));
+  ipcMain.handle("worktrees:commit", (_event, input) => commitWorktree(input));
+  ipcMain.handle("worktrees:merge", (_event, input) => mergeWorktree(input));
+  ipcMain.handle("agents:list", () => listAgentRuns());
+  ipcMain.handle("agents:get", (_event, runId: string) => getAgentRun(runId));
+  ipcMain.handle("agents:create", (_event, input) => createAgentRun(input));
+  ipcMain.handle("agents:start", (_event, runId: string) => startAgentRun(runId));
+  ipcMain.handle("agents:pause", (_event, runId: string) => pauseAgentRun(runId));
+  ipcMain.handle("agents:cancel", (_event, runId: string) => cancelAgentRun(runId));
+  ipcMain.handle("sessions:list", (_event, input) => listSessions(input));
+  ipcMain.handle("sessions:export", (_event, input) => exportSession(input));
+  ipcMain.handle("metrics:snapshot", () => getMetricsSnapshot());
+  ipcMain.handle("skills:list", (_event, input) => listSkills(input));
+  ipcMain.handle("mcp:list", (_event, input) => listMcpServers(input));
+  ipcMain.handle("config:read", (_event, profileId: string) => readConfig(profileId));
+  ipcMain.handle("config:write", (_event, input) => writeConfig(input));
 }
 
 function emitUpdateEvent(event: UpdateDownloadEvent): void {

@@ -10,7 +10,7 @@
   runtime PIDs.
 - Keep tests isolated from the user's real registry and secret store.
 
-## P1 core system
+## P1 core system — foundation implemented
 
 - Add a first-class environment check page with installation source, version,
   executable, cache state, and actionable diagnostics.
@@ -20,17 +20,24 @@
   schema versioning.
 - Review packaging prerequisites and restore blocked Electron/esbuild install
   scripts in a controlled build environment.
+- Agent, Worktree, session, metrics, Skills, MCP, and config IPC services now
+  exist with temporary-root verification.
 
-## P2 advanced features
+## P2 advanced features — foundation implemented
 
 - Add scheduler and Agent DAG execution backed by an explicit state machine.
 - Add Git Worktree lifecycle management with pre-merge checks.
 - Add session search, export, and user-approved migration between profiles.
 - Add usage, latency, token, and provider health metrics.
+- A persisted Agent DAG runner, Worktree service, unified session index, and
+  metrics snapshot are now available through IPC and the Advanced page.
 
-## P3 and P4 productization
+## P3 and P4 productization — foundation implemented
 
 - Complete internationalization and accessibility review.
 - Add backup, restore, diagnostics export, and security regression suites.
 - Produce reproducible Windows installers and document signing status.
 - Revisit Tauri 2 migration after the Electron behavior is fully specified.
+- Skills/MCP discovery, config editing with backups, and release evidence are
+  now exposed. Tauri migration, schema validation, approval UX, signing, and
+  production provider telemetry remain the release gate.

@@ -38,7 +38,26 @@ const api = {
   permanentlyDeleteProfile: (profileId) => ipcRenderer.invoke("profiles:delete-permanently", profileId),
   restoreProfile: (profileId) => ipcRenderer.invoke("profiles:restore", profileId),
   generateLauncher: (profileId) => ipcRenderer.invoke("profiles:generate-launcher", profileId),
-  openProfile: (profileId) => ipcRenderer.invoke("profiles:open", profileId)
+  openProfile: (profileId) => ipcRenderer.invoke("profiles:open", profileId),
+  listWorktrees: (repositoryPath) => ipcRenderer.invoke("worktrees:list", repositoryPath),
+  createWorktree: (input) => ipcRenderer.invoke("worktrees:create", input),
+  removeWorktree: (input) => ipcRenderer.invoke("worktrees:remove", input),
+  getWorktreeDiff: (input) => ipcRenderer.invoke("worktrees:diff", input),
+  commitWorktree: (input) => ipcRenderer.invoke("worktrees:commit", input),
+  mergeWorktree: (input) => ipcRenderer.invoke("worktrees:merge", input),
+  listAgentRuns: () => ipcRenderer.invoke("agents:list"),
+  createAgentRun: (input) => ipcRenderer.invoke("agents:create", input),
+  startAgentRun: (runId) => ipcRenderer.invoke("agents:start", runId),
+  pauseAgentRun: (runId) => ipcRenderer.invoke("agents:pause", runId),
+  cancelAgentRun: (runId) => ipcRenderer.invoke("agents:cancel", runId),
+  getAgentRun: (runId) => ipcRenderer.invoke("agents:get", runId),
+  listSessions: (input) => ipcRenderer.invoke("sessions:list", input),
+  exportSession: (input) => ipcRenderer.invoke("sessions:export", input),
+  getMetricsSnapshot: () => ipcRenderer.invoke("metrics:snapshot"),
+  listSkills: (input) => ipcRenderer.invoke("skills:list", input),
+  listMcpServers: (input) => ipcRenderer.invoke("mcp:list", input),
+  readConfig: (profileId) => ipcRenderer.invoke("config:read", profileId),
+  writeConfig: (input) => ipcRenderer.invoke("config:write", input)
 };
 
 contextBridge.exposeInMainWorld("codexProfileManager", api);

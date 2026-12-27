@@ -555,7 +555,14 @@ async function createLaunchLog(profile: ManagedProfile): Promise<LaunchLog> {
     path: logPath,
     append: async (message, details) => {
       const suffix = details ? ` ${JSON.stringify(redactLogDetails(details))}` : "";
-      await fs.appendFile(logPath, `[${new Date().toISOString()}] ${message}${suffix}\n`, "utf8");
+      try {
+        await fs.appendFile(logPath, `[${new Date().toISOString()}] ${message}${suffix}\n`, "utf8");
+      } catch (error) {
+        // A profile can be deleted while a detached desktop process is still
+        // delivering its final exit event. Treat a missing profile log as a
+        // completed cleanup rather than an unhandled background rejection.
+        if (!(error instanceof Error) || !(`${error}`.includes("ENOENT"))) throw error;
+      }
     }
   };
 }

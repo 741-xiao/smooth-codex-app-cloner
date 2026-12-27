@@ -39,10 +39,10 @@ launcher, configuration backups, and provider metadata. Test overrides place
 all application-owned data below the supplied temporary home, including the
 Windows roaming application-data path.
 
-## Architecture deviation
+## Architecture decision
 
-The supplied product brief prefers Tauri 2 and Rust. This branch already has a
-working Electron implementation and packaging configuration, while Rust and
-Cargo are not installed on the current machine. P0 keeps Electron to validate
-the Windows behavior first. A Tauri migration requires a separate design and
-compatibility spike.
+Rust `1.101.0`, Cargo `1.101.0`, and Tauri CLI `2.8.4` are now installed. The
+existing Electron implementation remains the production path while the Tauri
+toolchain is used for a migration spike and future packaging work. P1–P4
+service boundaries are framework-neutral and can be moved behind Tauri IPC
+without changing their data contracts.

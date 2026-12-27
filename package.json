@@ -39,6 +39,7 @@
     "verify:win-inheritance": "npm run build:main && node scripts/verify-windows-inheritance.mjs",
     "verify:win-profile-create": "npm run build:main && node scripts/verify-windows-profile-create-smoke.mjs",
     "verify:win-session-sync": "npm run build:main && node scripts/verify-windows-session-sync.mjs",
+    "verify:platform-services": "npm run build:main && node scripts/verify-platform-services.mjs",
     "verify:subscription-auth": "npm run build:main && node scripts/verify-subscription-auth.mjs",
     "verify:subscription-profile": "npm run build:main && node scripts/verify-subscription-profile-create.mjs",
     "verify:subscription-reauth": "npm run build:main && node scripts/verify-subscription-reauthorization.mjs",

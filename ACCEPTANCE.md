@@ -14,6 +14,12 @@
 | Windows profile creation smoke test | Pass | `npm run verify:win-profile-create` |
 | Session history sync on Windows | Pass | `npm run verify:win-session-sync` |
 | Two profiles run simultaneously | Pass | `npm run verify:win-p0`, distinct PIDs and user-data directories |
+| Agent DAG service | Pass | `npm run verify:platform-services`, persisted run and task success |
+| Git Worktree service | Pass | `npm run verify:platform-services`, create/diff/commit/remove |
+| Unified session service | Pass | `npm run verify:platform-services`, index and Markdown export |
+| Skills and MCP discovery | Pass | `npm run verify:platform-services` |
+| Config editor backup | Pass | `npm run verify:platform-services` |
+| Metrics snapshot | Pass | `npm run verify:platform-services` |
 
 ## P0 evidence boundary
 
@@ -30,3 +36,6 @@ Provider, or API billing has been validated.
 - Run a Windows installer build after the blocked package install scripts are
   approved in the build environment.
 - Add a Windows-native test for stop-all and process-tree recovery.
+- Add approval prompts and persisted user decisions to Agent execution.
+- Validate the Tauri migration path and signed installers.
+- Validate real token, latency, and cost telemetry from Codex App Server events.
