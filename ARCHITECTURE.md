@@ -32,6 +32,15 @@ The direct MSIX path is important because moving the executable outside its
 package can trigger a Windows side-by-side configuration error. The cache is
 still retained for systems where direct execution is blocked.
 
+## Tauri 2 migration shell
+
+`src-tauri` is now a buildable Tauri 2 application with the same Vite `dist`
+output, Windows NSIS/MSI targets, and a small command bridge for app info,
+environment, and empty profile state. Electron remains the compatibility
+runtime while the remaining profile IPC commands are ported from TypeScript to
+Rust. This keeps the migration incremental and preserves the validated
+Electron path during the transition.
+
 ## Data isolation
 
 Every profile receives its own Codex home, Electron user-data directory,

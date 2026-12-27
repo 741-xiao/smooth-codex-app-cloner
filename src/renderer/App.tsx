@@ -50,7 +50,8 @@ import type {
   SessionSummary,
   SkillInfo,
   McpServerInfo,
-  WorktreeInfo
+  WorktreeInfo,
+  AppServerTelemetrySnapshot
 } from "../shared/types";
 import { RU_TEXT } from "./locales/ru";
 
@@ -2807,6 +2808,7 @@ function AdvancedPage({ tab, onTabChange }: { tab: AdvancedTab; onTabChange: (ta
   const [worktrees, setWorktrees] = useState<WorktreeInfo[]>([]);
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [metrics, setMetrics] = useState<MetricsSnapshot | null>(null);
+  const [telemetry, setTelemetry] = useState<AppServerTelemetrySnapshot | null>(null);
   const [skills, setSkills] = useState<SkillInfo[]>([]);
   const [mcp, setMcp] = useState<McpServerInfo[]>([]);
   const [repositoryPath, setRepositoryPath] = useState(".");
@@ -2819,7 +2821,10 @@ function AdvancedPage({ tab, onTabChange }: { tab: AdvancedTab; onTabChange: (ta
       if (tab === "agents") setAgentRuns(await window.codexProfileManager.listAgentRuns());
       if (tab === "worktrees") setWorktrees(await window.codexProfileManager.listWorktrees(repositoryPath));
       if (tab === "sessions") setSessions(await window.codexProfileManager.listSessions({ limit: 200 }));
-      if (tab === "metrics") setMetrics(await window.codexProfileManager.getMetricsSnapshot());
+      if (tab === "metrics") {
+        setMetrics(await window.codexProfileManager.getMetricsSnapshot());
+        setTelemetry(await window.codexProfileManager.getAppServerTelemetrySnapshot());
+      }
       if (tab === "skills") {
         setSkills(await window.codexProfileManager.listSkills());
         setMcp(await window.codexProfileManager.listMcpServers());
@@ -2835,7 +2840,7 @@ function AdvancedPage({ tab, onTabChange }: { tab: AdvancedTab; onTabChange: (ta
     const run = await window.codexProfileManager.createAgentRun({
       name: `Agent run ${new Date().toLocaleString()}`,
       projectPath,
-      tasks: [{ id: "task-1", title: "Plan", prompt: "Inspect the project and report the next safe implementation step.", role: "Planner" }]
+      tasks: [{ id: "task-1", title: "Plan", prompt: "Inspect the project and report the next safe implementation step.", role: "Planner", requiresApproval: true }]
     });
     await window.codexProfileManager.startAgentRun(run.id);
     await refreshCurrent();
@@ -2859,14 +2864,14 @@ function AdvancedPage({ tab, onTabChange }: { tab: AdvancedTab; onTabChange: (ta
             <label>Project path<input value={projectPath} onChange={(event) => setProjectPath(event.target.value)} /></label>
             <button className="button primary" onClick={() => void createRun()} type="button"><Play size={15} />Start run</button>
           </div>
-          <div className="advanced-card"><h3>Runs</h3>{agentRuns.length === 0 ? <p>No runs yet.</p> : agentRuns.map((run) => <div className="advanced-row" key={run.id}><strong>{run.name}</strong><span>{run.state}</span><small>{run.tasks.length} tasks</small></div>)}</div>
+          <div className="advanced-card"><h3>Runs</h3>{agentRuns.length === 0 ? <p>No runs yet.</p> : agentRuns.map((run) => <div className="advanced-row" key={run.id}><strong>{run.name}</strong><span>{run.state}</span><small>{run.tasks.length} tasks</small>{run.tasks.filter((task) => task.state === "WAITING_APPROVAL").map((task) => <span key={task.id}><button className="button primary compact" onClick={() => void window.codexProfileManager.approveAgentTask(run.id, task.id).then(refreshCurrent)} type="button">Approve</button><button className="button secondary compact" onClick={() => void window.codexProfileManager.rejectAgentTask(run.id, task.id).then(refreshCurrent)} type="button">Reject</button></span>)}</div>)}</div>
         </div>
       ) : null}
       {tab === "worktrees" ? (
         <div className="advanced-card"><h3>Git Worktrees</h3><label>Repository path<input value={repositoryPath} onChange={(event) => setRepositoryPath(event.target.value)} /></label>{worktrees.length === 0 ? <p>No worktrees found.</p> : worktrees.map((item) => <div className="advanced-row" key={item.path}><strong>{item.branch ?? "detached"}</strong><code>{item.path}</code><span>{item.head.slice(0, 8)}</span></div>)}</div>
       ) : null}
       {tab === "sessions" ? <div className="advanced-card"><h3>Unified sessions</h3>{sessions.length === 0 ? <p>No sessions found.</p> : sessions.map((session) => <div className="advanced-row" key={session.path}><strong>{session.title ?? session.id}</strong><span>{session.profileName ?? "default"}</span><button className="button secondary compact" onClick={() => void window.codexProfileManager.exportSession({ sessionPath: session.path, format: "markdown" })} type="button">Export</button></div>)}</div> : null}
-      {tab === "metrics" ? <div className="advanced-grid"><div className="advanced-card"><h3>Totals</h3><strong>{metrics?.totals.launches ?? 0}</strong><span> launches</span><br /><strong>{metrics?.totals.sessions ?? 0}</strong><span> sessions</span><br /><strong>{metrics?.totals.runningProfiles ?? 0}</strong><span> running</span></div><div className="advanced-card"><h3>Profiles</h3>{metrics?.profiles.map((item) => <div className="advanced-row" key={item.profileId}><strong>{item.profileName}</strong><span>{item.launches} launches</span><span>{item.sessions} sessions</span></div>)}</div></div> : null}
+      {tab === "metrics" ? <div className="advanced-grid"><div className="advanced-card"><h3>Totals</h3><strong>{metrics?.totals.launches ?? 0}</strong><span> launches</span><br /><strong>{metrics?.totals.sessions ?? 0}</strong><span> sessions</span><br /><strong>{metrics?.totals.runningProfiles ?? 0}</strong><span> running</span></div><div className="advanced-card"><h3>Profiles</h3>{metrics?.profiles.map((item) => <div className="advanced-row" key={item.profileId}><strong>{item.profileName}</strong><span>{item.launches} launches</span><span>{item.sessions} sessions</span></div>)}</div><div className="advanced-card"><h3>App Server telemetry</h3><strong>{telemetry?.requests ?? 0}</strong><span> requests</span><br /><strong>{telemetry?.inputTokens ?? 0}</strong><span> input tokens</span><br /><strong>{telemetry?.outputTokens ?? 0}</strong><span> output tokens</span><br /><span>P50 {telemetry?.p50LatencyMs ?? "—"} ms · P95 {telemetry?.p95LatencyMs ?? "—"} ms</span></div></div> : null}
       {tab === "skills" ? <div className="advanced-grid"><div className="advanced-card"><h3>Skills</h3>{skills.length === 0 ? <p>No Skills discovered.</p> : skills.map((item) => <div className="advanced-row" key={`${item.scope}:${item.path}`}><strong>{item.name}</strong><span>{item.scope}</span><small>{item.description ?? ""}</small></div>)}</div><div className="advanced-card"><h3>MCP servers</h3>{mcp.length === 0 ? <p>No MCP servers discovered.</p> : mcp.map((item) => <div className="advanced-row" key={`${item.profileId}:${item.name}`}><strong>{item.name}</strong><span>{item.command ?? "unknown"}</span><small>{item.enabled ? "enabled" : "disabled"}</small></div>)}</div></div> : null}
     </section>
   );

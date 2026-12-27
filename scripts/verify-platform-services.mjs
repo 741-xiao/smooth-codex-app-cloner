@@ -20,6 +20,7 @@ const { createAgentRun, getAgentRun, startAgentRun } = await import("../dist-ele
 const { createProfile, permanentlyDeleteProfile } = await import("../dist-electron/main/profile-service.js");
 const { exportSession, listSessions } = await import("../dist-electron/main/session-service.js");
 const { getMetricsSnapshot } = await import("../dist-electron/main/metrics-service.js");
+const { getAppServerTelemetrySnapshot, ingestAppServerEvent } = await import("../dist-electron/main/app-server-telemetry.js");
 const { listMcpServers, listSkills } = await import("../dist-electron/main/skills-service.js");
 const { readConfig, writeConfig } = await import("../dist-electron/main/config-service.js");
 
@@ -77,9 +78,17 @@ try {
   const run = await createAgentRun({
     name: "Platform service run",
     projectPath: repo,
-      tasks: [{ id: "one", title: "one", prompt: "unused", command: "echo agent-ok" }]
+      tasks: [{ id: "one", title: "one", prompt: "unused", command: "echo agent-ok", requiresApproval: true }]
   });
   await startAgentRun(run.id);
+  let waiting = await getAgentRun(run.id);
+  for (let attempt = 0; attempt < 20 && waiting?.state === "READY"; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    waiting = await getAgentRun(run.id);
+  }
+  assert(waiting?.state === "WAITING_APPROVAL", `agent run should wait for approval, got ${waiting?.state}`);
+  const { approveAgentTask } = await import("../dist-electron/main/agent-scheduler.js");
+  await approveAgentTask(run.id, "one");
   let completed = null;
   for (let attempt = 0; attempt < 30; attempt += 1) {
     completed = await getAgentRun(run.id);
@@ -90,6 +99,10 @@ try {
 
   const metrics = await getMetricsSnapshot();
   assert(metrics.profiles.some((item) => item.profileId === profile.id), "metrics should include the profile");
+  await ingestAppServerEvent({ profileId: profile.id, event: { type: "response.completed", status: "completed", latency_ms: 120, usage: { input_tokens: 10, output_tokens: 20 }, api_key: "must-be-redacted" } });
+  const telemetry = await getAppServerTelemetrySnapshot();
+  assert(telemetry.requests === 1 && telemetry.inputTokens === 10 && telemetry.outputTokens === 20, "App Server telemetry should aggregate sanitized events");
+  assert(!(await fs.readFile(path.join(profile.paths.codexHome, "logs", "app-server-events.jsonl"), "utf8")).includes("must-be-redacted"), "telemetry must redact secrets");
   await removeWorktree({ repositoryPath: repo, worktreePath: worktree });
   console.log("Platform service verification passed.");
 } finally {

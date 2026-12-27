@@ -90,6 +90,31 @@ export async function cancelAgentRun(runId: string): Promise<AgentRun> {
   return run;
 }
 
+export async function approveAgentTask(runId: string, taskId: string): Promise<AgentRun> {
+  const run = await requireRun(runId);
+  const task = run.tasks.find((item) => item.id === taskId);
+  if (!task || task.state !== "WAITING_APPROVAL") throw new Error("This task is not waiting for approval.");
+  task.state = "PENDING";
+  task.requiresApproval = false;
+  run.state = "READY";
+  await saveRun(run);
+  void executeRun(runId);
+  return run;
+}
+
+export async function rejectAgentTask(runId: string, taskId: string): Promise<AgentRun> {
+  const run = await requireRun(runId);
+  const task = run.tasks.find((item) => item.id === taskId);
+  if (!task || task.state !== "WAITING_APPROVAL") throw new Error("This task is not waiting for approval.");
+  task.state = "CANCELED";
+  task.finishedAt = new Date().toISOString();
+  task.error = "Rejected by the user.";
+  run.state = "FAILED";
+  run.finishedAt = new Date().toISOString();
+  await saveRun(run);
+  return run;
+}
+
 async function executeRun(runId: string): Promise<void> {
   const run = await requireRun(runId);
   if (run.state === "CANCELED" || run.state === "PAUSED") return;
@@ -102,6 +127,13 @@ async function executeRun(runId: string): Promise<void> {
       const blocked = run.tasks.some((task) => task.state === "PENDING" && dependenciesFailed(run.tasks, task));
       if (blocked) throw new Error("A task dependency failed, so the run cannot continue.");
       if (!next.length) break;
+      const approvalTask = next.find((task) => task.requiresApproval);
+      if (approvalTask) {
+        approvalTask.state = "WAITING_APPROVAL";
+        run.state = "WAITING_APPROVAL";
+        await saveRun(run);
+        return;
+      }
       await Promise.all(next.map((task) => executeTask(run, task)));
       const refreshed = await requireRun(runId);
       Object.assign(run, refreshed);

@@ -20,6 +20,10 @@
 | Skills and MCP discovery | Pass | `npm run verify:platform-services` |
 | Config editor backup | Pass | `npm run verify:platform-services` |
 | Metrics snapshot | Pass | `npm run verify:platform-services` |
+| Agent approval workflow | Pass | `npm run verify:platform-services`, WAITING_APPROVAL then approve |
+| App Server telemetry redaction | Pass | `npm run verify:platform-services`, token/latency aggregation |
+| Tauri 2 environment | Pass | `npm run verify:tauri`, Rust/MSVC/WebView2 detected |
+| Unsigned NSIS/MSI build | Pass | `npm run tauri:build`, `npm run verify:tauri-bundles` |
 
 ## P0 evidence boundary
 
@@ -33,9 +37,9 @@ Provider, or API billing has been validated.
 - Validate official ChatGPT account login through the official UI with a user
   who has authorized credentials.
 - Validate a real Responses-compatible provider with a user-supplied key.
-- Run a Windows installer build after the blocked package install scripts are
-  approved in the build environment.
+- Run the Electron Windows installer build after the blocked package install
+  scripts are approved in the build environment.
 - Add a Windows-native test for stop-all and process-tree recovery.
-- Add approval prompts and persisted user decisions to Agent execution.
-- Validate the Tauri migration path and signed installers.
-- Validate real token, latency, and cost telemetry from Codex App Server events.
+- Port the remaining Electron profile IPC handlers into Rust Tauri commands.
+- Validate real token and cost telemetry from live Codex App Server events.
+- Add code signing once a Windows signing certificate is available.

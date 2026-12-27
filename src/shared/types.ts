@@ -407,9 +407,13 @@ export interface CodexApi {
   pauseAgentRun(runId: string): Promise<AgentRun>;
   cancelAgentRun(runId: string): Promise<AgentRun>;
   getAgentRun(runId: string): Promise<AgentRun | null>;
+  approveAgentTask(runId: string, taskId: string): Promise<AgentRun>;
+  rejectAgentTask(runId: string, taskId: string): Promise<AgentRun>;
   listSessions(input?: ListSessionsInput): Promise<SessionSummary[]>;
   exportSession(input: ExportSessionInput): Promise<{ path: string }>;
   getMetricsSnapshot(): Promise<MetricsSnapshot>;
+  ingestAppServerEvent(input: AppServerTelemetryEventInput): Promise<{ ok: true }>;
+  getAppServerTelemetrySnapshot(): Promise<AppServerTelemetrySnapshot>;
   listSkills(input?: ListSkillsInput): Promise<SkillInfo[]>;
   listMcpServers(input?: ListMcpServersInput): Promise<McpServerInfo[]>;
   readConfig(profileId: string): Promise<ConfigDocument>;
@@ -427,6 +431,7 @@ export interface AgentTaskSpec {
   profileId?: string;
   worktreePath?: string;
   command?: string;
+  requiresApproval?: boolean;
 }
 
 export interface AgentTaskRecord extends AgentTaskSpec {
@@ -533,6 +538,23 @@ export interface MetricsSnapshot {
     sessions: number;
     runningProfiles: number;
   };
+}
+
+export interface AppServerTelemetryEventInput {
+  profileId: string;
+  event: Record<string, unknown>;
+}
+
+export interface AppServerTelemetrySnapshot {
+  generatedAt: string;
+  requests: number;
+  successful: number;
+  failed: number;
+  inputTokens: number;
+  outputTokens: number;
+  p50LatencyMs: number | null;
+  p95LatencyMs: number | null;
+  profiles: Array<{ profileId: string; requests: number; failed: number; inputTokens: number; outputTokens: number }>;
 }
 
 export interface SkillInfo {

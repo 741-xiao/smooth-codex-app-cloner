@@ -26,11 +26,12 @@ import {
 } from "./profile-service.js";
 import { listProviderModels, testProvider } from "./provider-test.js";
 import { createWorktree, commitWorktree, getWorktreeDiff, listWorktrees, mergeWorktree, removeWorktree } from "./worktree-service.js";
-import { cancelAgentRun, createAgentRun, getAgentRun, listAgentRuns, pauseAgentRun, startAgentRun } from "./agent-scheduler.js";
+import { approveAgentTask, cancelAgentRun, createAgentRun, getAgentRun, listAgentRuns, pauseAgentRun, rejectAgentTask, startAgentRun } from "./agent-scheduler.js";
 import { exportSession, listSessions } from "./session-service.js";
 import { getMetricsSnapshot } from "./metrics-service.js";
 import { listMcpServers, listSkills } from "./skills-service.js";
 import { readConfig, writeConfig } from "./config-service.js";
+import { getAppServerTelemetrySnapshot, ingestAppServerEvent } from "./app-server-telemetry.js";
 import { cancelSubscriptionAuthorization, pollSubscriptionAuthorization, startSubscriptionAuthorization, trackDesktopGrowthEvent } from "./subscription-auth.js";
 import type { AnnouncementItem, AnnouncementLocale, AnnouncementPlatform, AnnouncementResult, AnnouncementTranslation, CreateProfileInput, ProfileProviderModelsInput, ProfileProviderTestInput, ProviderModelsInput, ProviderTestInput, ReauthorizeSubscriptionProfileInput, RestoreConfigBackupInput, UpdateDownloadEvent, UpdateProfileInput } from "../shared/types.js";
 
@@ -355,6 +356,8 @@ function registerIpc(): void {
   ipcMain.handle("worktrees:merge", (_event, input) => mergeWorktree(input));
   ipcMain.handle("agents:list", () => listAgentRuns());
   ipcMain.handle("agents:get", (_event, runId: string) => getAgentRun(runId));
+  ipcMain.handle("agents:approve-task", (_event, runId: string, taskId: string) => approveAgentTask(runId, taskId));
+  ipcMain.handle("agents:reject-task", (_event, runId: string, taskId: string) => rejectAgentTask(runId, taskId));
   ipcMain.handle("agents:create", (_event, input) => createAgentRun(input));
   ipcMain.handle("agents:start", (_event, runId: string) => startAgentRun(runId));
   ipcMain.handle("agents:pause", (_event, runId: string) => pauseAgentRun(runId));
@@ -362,6 +365,8 @@ function registerIpc(): void {
   ipcMain.handle("sessions:list", (_event, input) => listSessions(input));
   ipcMain.handle("sessions:export", (_event, input) => exportSession(input));
   ipcMain.handle("metrics:snapshot", () => getMetricsSnapshot());
+  ipcMain.handle("telemetry:ingest", (_event, input) => ingestAppServerEvent(input));
+  ipcMain.handle("telemetry:snapshot", () => getAppServerTelemetrySnapshot());
   ipcMain.handle("skills:list", (_event, input) => listSkills(input));
   ipcMain.handle("mcp:list", (_event, input) => listMcpServers(input));
   ipcMain.handle("config:read", (_event, profileId: string) => readConfig(profileId));

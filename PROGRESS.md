@@ -11,7 +11,8 @@
 - Node `26.1.0`, npm `12.1.0`, pnpm `11.24.0`, Python `3.13.7`, Git
   `2.55.0`, and .NET `10.0.401` are available.
 - Codex CLI `0.174.0` is installed globally through `@openai/codex`.
-- Rust, Cargo, Rustup, Tauri CLI, Go, and Yarn are not installed.
+- Rust `1.101.0`, Cargo `1.101.0`, rustup `1.29.3`, and Tauri CLI `2.13.1`
+  are installed. Go and Yarn are not installed.
 - Codex Desktop is installed as the `OpenAI.Codex` MSIX package
   `26.1218.6710.0`.
 
@@ -49,10 +50,9 @@
 ### Toolchain
 
 - Rust `1.101.0` and Cargo `1.101.0` installed through rustup.
-- Tauri CLI `2.8.4` installed through the official npm distribution after the
+- Tauri CLI `2.13.1` installed through the official npm distribution after the
   source build ran out of disk space.
-- The generated AppX cache was removed to free disk space. Direct MSIX launch
-  remains the preferred P0 path and the cache can be recreated when needed.
+- The generated AppX cache was recreated after the toolchain build completed.
 
 ### Implemented
 
@@ -65,6 +65,11 @@
 - Config read/write with a manual backup before every write.
 - New Advanced UI page exposing Agents, Worktrees, Sessions, Metrics, and
   Skills/MCP.
+- Tauri 2 migration shell with app/environment/profile commands and Windows
+  NSIS/MSI bundle configuration.
+- Agent approval workflow with `WAITING_APPROVAL`, approve, and reject states.
+- App Server telemetry ingestion with secret redaction, token totals, and
+  P50/P95 latency aggregation.
 - `npm run verify:platform-services` covering the new backend services.
 
 ### Validation
@@ -74,7 +79,14 @@
 
 ### Remaining product work
 
-- Tauri production migration and signed packaging are still outstanding.
-- Agent approval prompts, distributed scheduling, full config schema validation,
-  and provider token/cost telemetry need deeper integration with Codex App
-  Server and real provider responses.
+
+### Tauri scope
+
+The Tauri shell and unsigned Windows bundles are complete. Remaining migration
+work is porting every Electron profile IPC handler into Rust commands. Electron
+remains the compatibility runtime until that parity work is complete.
+
+### Final Tauri artifacts
+
+- NSIS SHA-256 `ed50a9eb84abf0432a30f51bfa67cc9d71640dcd25ef11db63798c35c92e117b`.
+- MSI SHA-256 `1efa0d2b17071901367ec7a63050c0b74a61e529f8797033e7d5b469923bf697`.
