@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AnnouncementLocale, CodexApi } from "../shared/types";
+import type { AnnouncementLocale, CodexApi, CreateProfileInput } from "../shared/types";
 
 export function installTauriBridge(): void {
   if (!("__TAURI_INTERNALS__" in window) || window.codexProfileManager) return;
@@ -22,7 +22,7 @@ export function installTauriBridge(): void {
     pickCodexAppPath: unsupported("Codex path picker"),
     pickLauncherDirectory: unsupported("Launcher directory picker"),
     revealPath: unsupported("Path reveal"),
-    listProfiles: () => invoke("profiles_list"),
+    listProfiles: (includeDeleted?: boolean) => invoke("profiles_list", { includeDeleted }),
     listConfigBackups: async () => [],
     restoreConfigBackup: unsupported("Config restore"),
     getRuntimeStatus: () => invoke("profiles_runtime"),
@@ -33,14 +33,14 @@ export function installTauriBridge(): void {
     startSubscriptionAuthorization: unsupported("Subscription authorization"),
     pollSubscriptionAuthorization: unsupported("Subscription authorization"),
     cancelSubscriptionAuthorization: async () => ({ ok: true as const }),
-    createProfile: unsupported("Profile creation"),
+    createProfile: (input: CreateProfileInput) => invoke("create_profile", { input }),
     updateProfile: unsupported("Profile update"),
     reauthorizeSubscriptionProfile: unsupported("Subscription reauthorization"),
-    deleteProfile: unsupported("Profile deletion"),
-    permanentlyDeleteProfile: unsupported("Profile deletion"),
-    restoreProfile: unsupported("Profile restore"),
+    deleteProfile: (profileId: string) => invoke("delete_profile", { profileId }),
+    permanentlyDeleteProfile: (profileId: string) => invoke("permanently_delete_profile", { profileId }),
+    restoreProfile: (profileId: string) => invoke("restore_profile", { profileId }),
     generateLauncher: unsupported("Launcher generation"),
-    openProfile: unsupported("Profile launch"),
+    openProfile: (profileId: string) => invoke("open_profile", { profileId }),
     listWorktrees: unsupported("Worktrees"),
     createWorktree: unsupported("Worktrees"),
     removeWorktree: unsupported("Worktrees"),

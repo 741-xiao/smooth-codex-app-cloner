@@ -88,5 +88,5 @@ remains the compatibility runtime until that parity work is complete.
 
 ### Final Tauri artifacts
 
-- NSIS SHA-256 `ed50a9eb84abf0432a30f51bfa67cc9d71640dcd25ef11db63798c35c92e117b`.
-- MSI SHA-256 `1efa0d2b17071901367ec7a63050c0b74a61e529f8797033e7d5b469923bf697`.
+- NSIS SHA-256 `224b918fbf574faa8b7d3deaa535690d8919f7a7a2dffd057c7c3525b71c3e7b`.
+- MSI SHA-256 `8aa4da57bd05597a4ff72608e65f5e2bd286aff6490bc7a39547f028b1341257`.
