@@ -21,12 +21,12 @@ if (!verifyMac && !verifyWindows) {
 const requiredArtifacts = [
   ...(verifyWindows
     ? [
-        `Codex-Profile-Manager-Setup-${version}-${winArch}.exe`,
-        `Codex-Profile-Manager-Portable-${version}-${winArch}.exe`,
+        `smooth-Setup-${version}-${winArch}.exe`,
+        `smooth-Portable-${version}-${winArch}.exe`,
         "latest.yml",
       ]
     : []),
-  ...(verifyMac ? [`codex-profile-manager-${version}-${macArch}-mac.zip`, "latest-mac.yml"] : []),
+  ...(verifyMac ? [`smooth-${version}-${macArch}-mac.zip`, "latest-mac.yml"] : []),
 ];
 
 const forbiddenArchivePath = /(^|\/)(?:\.env(?:\.|$)|logs?(?:\/|$)|[^/]*\.log$|[^/]*\.(?:key|p8|p12|pem)$|(?:credentials?|secrets?)\.(?:json|ya?ml)$)/i;
@@ -107,8 +107,8 @@ if (verifyWindows) {
 
 const checksumNames = [
   ...requiredArtifacts,
-  ...(verifyWindows ? [`Codex-Profile-Manager-Setup-${version}-${winArch}.exe.blockmap`] : []),
-  ...(verifyMac ? [`codex-profile-manager-${version}-${macArch}-mac.zip.blockmap`] : []),
+  ...(verifyWindows ? [`smooth-Setup-${version}-${winArch}.exe.blockmap`] : []),
+  ...(verifyMac ? [`smooth-${version}-${macArch}-mac.zip.blockmap`] : []),
 ];
 const checksumLines = [];
 for (const name of checksumNames) {

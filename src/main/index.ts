@@ -73,7 +73,7 @@ const UI_MENU_TEXT: Record<AnnouncementLocale, ApplicationMenuLabels & {
   windowTitle: string;
 }> = {
   zh: {
-    windowTitle: "Codex 多开助手",
+    windowTitle: "smooth",
     file: "文件",
     edit: "编辑",
     view: "视图",
@@ -95,7 +95,7 @@ const UI_MENU_TEXT: Record<AnnouncementLocale, ApplicationMenuLabels & {
     about: "关于"
   },
   en: {
-    windowTitle: "Profile Manager",
+    windowTitle: "smooth",
     file: "File",
     edit: "Edit",
     view: "View",
@@ -117,7 +117,7 @@ const UI_MENU_TEXT: Record<AnnouncementLocale, ApplicationMenuLabels & {
     about: "About"
   },
   ru: {
-    windowTitle: "Менеджер профилей",
+    windowTitle: "smooth",
     file: "Файл",
     edit: "Правка",
     view: "Вид",

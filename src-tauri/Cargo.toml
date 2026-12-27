@@ -1,8 +1,8 @@
 [package]
 name = "codex-manager-pro"
 version = "0.1.9"
-description = "Codex Manager Pro Tauri 2 migration shell"
-authors = ["Codex Manager Pro"]
+description = "smooth Tauri 2 migration shell"
+authors = ["Modi"]
 license = ""
 repository = ""
 edition = "2021"

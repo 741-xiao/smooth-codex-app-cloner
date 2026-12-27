@@ -7,8 +7,8 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 const root = path.resolve("src-tauri", "target", "release", "bundle");
 const artifacts = [
-  path.join(root, "nsis", "Codex Manager Pro_0.1.9_x64-setup.exe"),
-  path.join(root, "msi", "Codex Manager Pro_0.1.9_x64_en-US.msi")
+  path.join(root, "nsis", "smooth_0.1.9_x64-setup.exe"),
+  path.join(root, "msi", "smooth_0.1.9_x64_en-US.msi")
 ];
 
 for (const artifact of artifacts) {

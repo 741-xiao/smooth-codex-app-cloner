@@ -30,9 +30,9 @@ pub fn run() {
 #[tauri::command]
 fn app_info() -> serde_json::Value {
     serde_json::json!({
-      "name": "Codex Manager Pro",
+      "name": "smooth",
       "version": env!("CARGO_PKG_VERSION"),
-      "author": "Codex Manager Pro",
+      "author": "Modi",
       "authorUrl": "https://github.com/JqyModi",
       "repositoryUrl": "https://github.com/JqyModi/codex-multi-launcher",
       "releasesUrl": "https://github.com/JqyModi/codex-multi-launcher/releases/latest",

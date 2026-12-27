@@ -1,9 +1,9 @@
 param(
   [Parameter(Mandatory = $false)]
-  [string]$ExecutablePath = "dist-app\win-unpacked\Codex Profile Manager.exe",
+  [string]$ExecutablePath = "dist-app\win-unpacked\smooth.exe",
 
   [Parameter(Mandatory = $false)]
-  [string]$ScreenshotPath = "$env:RUNNER_TEMP\codex-profile-manager-windows.png"
+  [string]$ScreenshotPath = "$env:RUNNER_TEMP\smooth-windows.png"
 )
 
 $ErrorActionPreference = "Stop"

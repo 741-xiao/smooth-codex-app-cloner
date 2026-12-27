@@ -4,7 +4,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import type { AppPaths } from "../shared/types.js";
 
-export const APP_NAME = "Codex Profile Manager";
+export const APP_NAME = "smooth";
+const APP_DATA_DIRECTORY_NAME = "Codex Profile Manager";
 export const DEFAULT_CODEX_APP_PATH = "/Applications/ChatGPT.app";
 export const DEFAULT_WINDOWS_CODEX_APP_PATH = "ChatGPT.exe";
 const LEGACY_CODEX_APP_PATH = "/Applications/Codex.app";
@@ -74,7 +75,8 @@ function nodePathProvider(home: string, useEnvironmentAppData = true): PathProvi
   return {
     home: () => home,
     appData,
-    userData: () => path.join(appData(), APP_NAME)
+    // Keep the existing data directory so renaming the app does not hide profiles or credentials.
+    userData: () => path.join(appData(), APP_DATA_DIRECTORY_NAME)
   };
 }
 

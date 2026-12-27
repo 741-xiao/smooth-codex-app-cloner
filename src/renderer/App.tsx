@@ -69,7 +69,7 @@ const SKIPPED_UPDATE_VERSION_KEY = "codex-profile-manager.skipped-update-version
 
 const TEXT: Record<Language, Record<string, string>> = {
   zh: {
-    appTitle: "Codex 多开助手",
+    appTitle: "smooth",
     appSubtitle: "本地多开配置管理",
     home: "首页",
     profilesSection: "配置列表",
@@ -288,7 +288,7 @@ const TEXT: Record<Language, Record<string, string>> = {
     close: "关闭"
   },
   en: {
-    appTitle: "Codex Launcher",
+    appTitle: "smooth",
     appSubtitle: "Local multi-instance manager",
     home: "Home",
     profilesSection: "Profiles",

@@ -81,12 +81,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: codex-profile-manager-v0.1.9-windows-x64
+          name: smooth-v0.1.9-windows-x64
           if-no-files-found: warn
           retention-days: 14
           path: |
-            dist-app/Codex-Profile-Manager-Setup-0.1.9-x64.exe
-            dist-app/Codex-Profile-Manager-Portable-0.1.9-x64.exe
+            dist-app/smooth-Setup-0.1.9-x64.exe
+            dist-app/smooth-Portable-0.1.9-x64.exe
             dist-app/latest.yml
             dist-app/SHA256SUMS-v0.1.9.txt
-            ${{ runner.temp }}/codex-profile-manager-windows.png
+            ${{ runner.temp }}/smooth-windows.png
