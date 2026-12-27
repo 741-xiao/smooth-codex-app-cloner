@@ -1,4 +1,4 @@
-import { spawn, type SpawnOptions } from "node:child_process";
+import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 import nodeFs from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -333,7 +333,13 @@ export async function openProfile(profileId: string): Promise<{ pid: number | nu
       : null;
     await launchLog.append("resolved desktop executable", { codexExecutable });
 
-    const shouldUseAppxCache = getRuntimePlatform() === "win32" && (!(await pathExists(codexExecutable)) || isWindowsAppsPath(codexExecutable));
+    // A Store/MSIX executable can be launched directly on supported Windows
+    // builds and keeps the package identity that Electron expects. The local
+    // cache is only a fallback for systems that reject direct WindowsApps
+    // execution. Copying the package first can fail with a side-by-side
+    // configuration error because the copied executable no longer has its
+    // package context.
+    const shouldUseAppxCache = getRuntimePlatform() === "win32" && !(await pathExists(codexExecutable));
     if (shouldUseAppxCache) {
       await launchLog.append("checking Windows AppX cache", { requestedExecutable: codexExecutable });
       const cachedAppx = await ensureWindowsAppxDesktopCache();
@@ -377,25 +383,14 @@ export async function openProfile(profileId: string): Promise<{ pid: number | nu
     const spawnOptions = getRuntimePlatform() === "win32"
       ? windowsDetachedSpawnOptions(launchCommand, spawnOutput.fd)
       : macosDetachedSpawnOptions(launchCommand, spawnOutput.fd);
-    const child = spawn(launchCommand.command, launchCommand.args, spawnOptions);
-
-    child.once("spawn", () => {
-      void launchLog.append("desktop app process spawned", { pid: child.pid ?? null });
-      if (getRuntimePlatform() === "win32" && child.pid && windowsAppUserModelId) {
-        void restoreWindowsDesktopTaskbarIdentity(child.pid, windowsAppUserModelId)
-          .then((result) => launchLog.append("restored Windows desktop taskbar identity", { ...result }))
-          .catch((error: unknown) => launchLog.append("failed to restore Windows desktop taskbar identity", serializeError(error)));
-      }
-    });
-    child.once("error", (error) => {
-      spawnOutput.close();
-      void launchLog.append("desktop app process error", { message: error.message, stack: error.stack });
-    });
-    child.once("exit", (code, signal) => {
-      spawnOutput.close();
-      void launchLog.append("desktop app process exited", { pid: child.pid ?? null, code, signal });
-    });
-
+    const child = await spawnDesktopProcessWithFallback(
+      profile,
+      launchCommand,
+      spawnOptions,
+      spawnOutput,
+      windowsAppUserModelId,
+      launchLog
+    );
     child.unref();
     await updateProfileLaunchMetadata(profile.id, child.pid ?? null);
     await launchLog.append("openProfile finished", { pid: child.pid ?? null, logPath: launchLog.path });
@@ -404,6 +399,85 @@ export async function openProfile(profileId: string): Promise<{ pid: number | nu
     await launchLog.append("openProfile failed", serializeError(error));
     throw error;
   }
+}
+
+async function spawnDesktopProcessWithFallback(
+  profile: ManagedProfile,
+  launchCommand: LaunchCommand,
+  spawnOptions: SpawnOptions,
+  spawnOutput: { fd: number; close: () => void },
+  windowsAppUserModelId: string | null,
+  launchLog: LaunchLog
+): Promise<ChildProcess> {
+  try {
+    return await spawnDesktopProcess(launchCommand, spawnOptions, spawnOutput, windowsAppUserModelId, launchLog);
+  } catch (directError) {
+    if (getRuntimePlatform() !== "win32" || !isWindowsAppsPath(launchCommand.command)) {
+      throw directError;
+    }
+
+    await launchLog.append("direct WindowsApps launch failed, trying AppX cache", serializeError(directError));
+    const cachedAppx = await ensureWindowsAppxDesktopCache();
+    if (!cachedAppx) {
+      throw directError;
+    }
+
+    const cachedCommand: LaunchCommand = {
+      ...launchCommand,
+      command: cachedAppx.cachedExecutablePath,
+      cwd: path.dirname(cachedAppx.cachedExecutablePath)
+    };
+    await launchLog.append("retrying desktop app with Windows AppX cache", { codexExecutable: cachedCommand.command });
+    const cachedOutput = await openLaunchOutput(profile);
+    const cachedOptions = windowsDetachedSpawnOptions(cachedCommand, cachedOutput.fd);
+    try {
+      return await spawnDesktopProcess(cachedCommand, cachedOptions, cachedOutput, windowsAppUserModelId, launchLog);
+    } catch (cachedError) {
+      await launchLog.append("Windows AppX cache launch failed", serializeError(cachedError));
+      throw cachedError;
+    }
+  }
+}
+
+function spawnDesktopProcess(
+  launchCommand: LaunchCommand,
+  spawnOptions: SpawnOptions,
+  spawnOutput: { fd: number; close: () => void },
+  windowsAppUserModelId: string | null,
+  launchLog: LaunchLog
+): Promise<ChildProcess> {
+  let child: ChildProcess;
+  try {
+    child = spawn(launchCommand.command, launchCommand.args, spawnOptions);
+  } catch (error) {
+    spawnOutput.close();
+    return Promise.reject(error);
+  }
+
+  return new Promise<ChildProcess>((resolve, reject) => {
+    let spawned = false;
+    child.once("spawn", () => {
+      spawned = true;
+      void launchLog.append("desktop app process spawned", { pid: child.pid ?? null, command: launchCommand.command });
+      if (getRuntimePlatform() === "win32" && child.pid && windowsAppUserModelId) {
+        void restoreWindowsDesktopTaskbarIdentity(child.pid, windowsAppUserModelId)
+          .then((result) => launchLog.append("restored Windows desktop taskbar identity", { ...result }))
+          .catch((error: unknown) => launchLog.append("failed to restore Windows desktop taskbar identity", serializeError(error)));
+      }
+      resolve(child);
+    });
+    child.once("error", (error) => {
+      spawnOutput.close();
+      void launchLog.append("desktop app process error", { message: error.message, stack: error.stack, command: launchCommand.command });
+      if (!spawned) {
+        reject(error);
+      }
+    });
+    child.once("exit", (code, signal) => {
+      spawnOutput.close();
+      void launchLog.append("desktop app process exited", { pid: child.pid ?? null, code, signal, command: launchCommand.command });
+    });
+  });
 }
 
 function isApiKeyProfile(profile: ManagedProfile): boolean {

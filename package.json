@@ -34,6 +34,8 @@
     "verify:application-menu": "npm run build:main && node scripts/verify-application-menu.mjs",
     "verify:paths": "npm run build:main && node scripts/verify-path-provider.mjs",
     "verify:win-launcher": "npm run build:main && node scripts/verify-windows-launcher.mjs",
+    "verify:win-appx": "npm run build:main && node scripts/verify-windows-appx-cache.mjs",
+    "verify:win-p0": "npm run build:main && node scripts/verify-windows-p0-isolation.mjs",
     "verify:win-inheritance": "npm run build:main && node scripts/verify-windows-inheritance.mjs",
     "verify:win-profile-create": "npm run build:main && node scripts/verify-windows-profile-create-smoke.mjs",
     "verify:win-session-sync": "npm run build:main && node scripts/verify-windows-session-sync.mjs",

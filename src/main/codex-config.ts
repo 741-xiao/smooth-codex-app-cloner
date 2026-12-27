@@ -213,7 +213,11 @@ async function syncSessionHistoryIfRequested(sourceCodexHome: string, profileCod
     retainedSessionIds
   )));
   await syncProjectDesktopCatalogIfPossible(sourceCodexHome, profileCodexHome, profileProviderId, retainedSessionIds);
-  await syncProjectGlobalStateIfPossible(sourceCodexHome, profileCodexHome, projectPaths, syncScope, sourceSessionIds);
+  // Session rollouts can be available without a state_5.sqlite database. The
+  // directory copy path records those IDs in retainedSessionIds, so use that
+  // set when merging global state instead of dropping the state file for
+  // task-only or legacy profile sources.
+  await syncProjectGlobalStateIfPossible(sourceCodexHome, profileCodexHome, projectPaths, syncScope, retainedSessionIds);
 }
 
 interface HistorySyncSelectors {

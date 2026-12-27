@@ -49,19 +49,24 @@ function overrideHome(): string | null {
 function getPathProvider(): PathProvider {
   const override = overrideHome();
   if (override) {
-    return nodePathProvider(override);
+    // Test and diagnostic runs must not share the real Windows roaming
+    // profile registry or encrypted secret store. Keep every app-owned path
+    // under the supplied override root.
+    return nodePathProvider(override, false);
   }
 
   return pathProvider ?? nodePathProvider(os.homedir());
 }
 
-function nodePathProvider(home: string): PathProvider {
+function nodePathProvider(home: string, useEnvironmentAppData = true): PathProvider {
   const appData = () => {
     if (getRuntimePlatform() === "darwin") {
       return path.join(home, "Library", "Application Support");
     }
     if (getRuntimePlatform() === "win32") {
-      return process.env.APPDATA || path.join(home, "AppData", "Roaming");
+      return useEnvironmentAppData
+        ? process.env.APPDATA || path.join(home, "AppData", "Roaming")
+        : path.join(home, "AppData", "Roaming");
     }
     return process.env.XDG_CONFIG_HOME || path.join(home, ".config");
   };
@@ -108,12 +113,37 @@ export function resolveCodexDesktopApp(preferredPath?: string | null): ResolvedD
     if (preferred) {
       return preferred;
     }
+
+    // An explicitly supplied path is usually a profile setting or a path the
+    // user selected in the environment check. Keep it as a missing result
+    // instead of recursively searching Windows installation roots. The
+    // recursive search can touch large protected trees and make profile
+    // creation or verification appear hung. Callers that need auto-detection
+    // can invoke resolveCodexDesktopApp() without a preferred path.
+    return {
+      appPath: normalizedPreferredPath,
+      executablePath: expectedDesktopExecutablePath(normalizedPreferredPath),
+      productName: productNameForPath(normalizedPreferredPath),
+      source: "missing"
+    };
   }
 
   for (const candidate of defaultDesktopAppCandidates()) {
     const resolved = resolveDesktopAppCandidate(candidate, "auto-detected");
     if (resolved) {
       return resolved;
+    }
+  }
+
+  if (getRuntimePlatform() === "win32") {
+    const appx = findWindowsCodexAppxDesktopApp();
+    if (appx && isWindowsCodexGuiExecutable(appx.executablePath)) {
+      return {
+        appPath: appx.executablePath,
+        executablePath: appx.executablePath,
+        productName: appx.productName,
+        source: "auto-detected"
+      };
     }
   }
 
@@ -297,16 +327,12 @@ function findWindowsCodexAppExecutables(): string[] {
     }
   }
 
-  const roots = [process.env.LOCALAPPDATA, process.env.PROGRAMFILES, process.env["PROGRAMFILES(X86)"]].filter((value): value is string => Boolean(value));
-  for (const root of roots) {
-    for (const executableName of WINDOWS_DESKTOP_EXECUTABLE_NAMES) {
-      const executablePath = findFileShallow(root, executableName, 6, isWindowsCodexGuiExecutable);
-      if (executablePath && isWindowsCodexGuiExecutable(executablePath)) {
-        found.push(executablePath);
-      }
-    }
-  }
-
+  // Do not recursively walk installation roots here. WindowsApps and user
+  // caches can contain very large protected trees, which made a normal
+  // environment check consume CPU for minutes. The known install locations,
+  // PATH, and a currently running process cover the supported unpackaged
+  // desktop installs. Store/AppX installs are handled by the dedicated AppX
+  // detection after this fast path.
   return uniquePathEntries(found);
 }
 
