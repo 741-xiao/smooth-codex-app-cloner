@@ -93,7 +93,7 @@ fn environment_get() -> serde_json::Value {
       "codexCliVersion": null,
       "nodePath": null,
       "nodeVersion": null,
-      "checks": [{"id":"tauri-runtime","label":"Tauri runtime","status":"pass","importance":"required","detail":"Tauri 2 shell is running."}]
+      "checks": checks
     })
 }
 
