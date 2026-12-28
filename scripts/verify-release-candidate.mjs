@@ -10,7 +10,8 @@ const packageJson = JSON.parse(await fs.readFile(path.join(projectDir, "package.
 const version = packageJson.version;
 const macArch = process.env.RELEASE_MAC_ARCH || "x64";
 const winArch = process.env.RELEASE_WIN_ARCH || "x64";
-const releasePlatform = process.env.RELEASE_PLATFORM || "all";
+const releasePlatform = process.env.RELEASE_PLATFORM
+  || (process.platform === "win32" ? "windows" : process.platform === "darwin" ? "mac" : "all");
 const verifyMac = releasePlatform === "all" || releasePlatform === "mac";
 const verifyWindows = releasePlatform === "all" || releasePlatform === "windows";
 
@@ -101,7 +102,8 @@ if (verifyMac) {
   macFileCount = await verifyAsar(macAsar, "macOS app.asar");
 }
 if (verifyWindows) {
-  const winAsar = path.join(distDir, "win-unpacked", "resources", "app.asar");
+  const winUnpackedDirectory = winArch === "x64" ? "win-unpacked" : `win-${winArch}-unpacked`;
+  const winAsar = path.join(distDir, winUnpackedDirectory, "resources", "app.asar");
   winFileCount = await verifyAsar(winAsar, "Windows app.asar");
 }
 

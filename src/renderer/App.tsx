@@ -10,7 +10,7 @@ import {
   FileText,
   Folder,
   FolderOpen,
-  Github,
+  GitBranch,
   Heart,
   Home,
   Info,
@@ -51,7 +51,9 @@ import type {
   SkillInfo,
   McpServerInfo,
   WorktreeInfo,
-  AppServerTelemetrySnapshot
+  AppServerTelemetrySnapshot,
+  ProfileApprovalPolicy,
+  ProfileSandboxMode
 } from "../shared/types";
 import { RU_TEXT } from "./locales/ru";
 
@@ -63,6 +65,8 @@ type AdvancedTab = "agents" | "worktrees" | "sessions" | "metrics" | "skills";
 
 const WIZARD_STEPS: WizardStep[] = ["profile", "provider", "test", "launcher", "generate"];
 const DEFAULT_PROFILE_COLOR = "#34C759";
+const DEFAULT_SANDBOX_MODE: ProfileSandboxMode = "workspace-write";
+const DEFAULT_APPROVAL_POLICY: ProfileApprovalPolicy = "on-request";
 const PROFILE_COLOR_OPTIONS = ["#34C759", "#007AFF", "#5856D6", "#AF52DE", "#FF2D55", "#FF9500", "#FFCC00", "#30B0C7"];
 const APP_LOGO_URL = new URL("../../assets/logo-light-1.png", import.meta.url).href;
 const SKIPPED_UPDATE_VERSION_KEY = "codex-profile-manager.skipped-update-version";
@@ -151,6 +155,18 @@ const TEXT: Record<Language, Record<string, string>> = {
     profileColorReview: "图标颜色",
     inheritConfig: "沿用当前 Codex 设置",
     inheritConfigDesc: "保留已有插件、服务、可信项目和功能开关。",
+    permissions: "权限设置",
+    permissionsDesc: "仅为这个 Profile 设置 Codex 的执行和安全策略。",
+    sandboxMode: "沙箱模式",
+    sandboxModeReadOnly: "只读",
+    sandboxModeWorkspaceWrite: "工作区可写",
+    sandboxModeDangerFullAccess: "完全访问",
+    approvalPolicy: "审批策略",
+    approvalPolicyOnRequest: "需要时询问",
+    approvalPolicyNever: "无需审批直接执行",
+    networkAccess: "命令网络访问",
+    networkAccessDesc: "在工作区可写模式下允许命令访问网络。",
+    permissionsReview: "权限设置",
     syncHistory: "同步已有对话记录",
     syncHistoryDesc: "从当前 App 或已创建配置里复制历史对话，新配置后续仍独立使用。",
     syncHistorySource: "从哪里同步",
@@ -232,6 +248,7 @@ const TEXT: Record<Language, Record<string, string>> = {
     newApiKey: "新的密钥",
     keepCurrentKey: "留空则保留当前密钥",
     saveProvider: "保存服务设置",
+    savePermissions: "保存权限",
     saving: "保存中",
     notChecked: "未检查",
     never: "从未启动",
@@ -371,6 +388,18 @@ const TEXT: Record<Language, Record<string, string>> = {
     profileColorReview: "Icon color",
     inheritConfig: "Inherit my default Codex config",
     inheritConfigDesc: "Keep existing plugins, MCP servers, trusted projects, and feature flags.",
+    permissions: "Permissions",
+    permissionsDesc: "Control Codex execution and approvals for this profile only.",
+    sandboxMode: "Sandbox mode",
+    sandboxModeReadOnly: "Read only",
+    sandboxModeWorkspaceWrite: "Workspace write",
+    sandboxModeDangerFullAccess: "Danger full access",
+    approvalPolicy: "Approval policy",
+    approvalPolicyOnRequest: "Ask when needed",
+    approvalPolicyNever: "Run without approval",
+    networkAccess: "Command network access",
+    networkAccessDesc: "Allow outbound network access for commands in workspace-write mode.",
+    permissionsReview: "Permissions",
     syncHistory: "Bring over existing chats",
     syncHistoryDesc: "Copy chats from the current app or existing profiles while keeping this profile independent.",
     syncHistorySource: "Sync from",
@@ -452,6 +481,7 @@ const TEXT: Record<Language, Record<string, string>> = {
     newApiKey: "New API key",
     keepCurrentKey: "Leave empty to keep current key",
     saveProvider: "Save Provider",
+    savePermissions: "Save Permissions",
     saving: "Saving...",
     notChecked: "Not checked",
     never: "Never",
@@ -522,6 +552,9 @@ const DEFAULT_FORM = {
   syncHistory: false,
   syncHistorySources: ["default"] as string[],
   syncHistoryScope: "projects" as "projects" | "tasks" | "all",
+  sandboxMode: DEFAULT_SANDBOX_MODE as ProfileSandboxMode,
+  approvalPolicy: DEFAULT_APPROVAL_POLICY as ProfileApprovalPolicy,
+  networkAccess: false,
   iconBackgroundColor: DEFAULT_PROFILE_COLOR,
   codexAppPath: "",
   launcherDirectory: ""
@@ -579,7 +612,10 @@ export function App() {
     baseUrl: "",
     model: "",
     apiKey: "",
-    iconBackgroundColor: DEFAULT_PROFILE_COLOR
+    iconBackgroundColor: DEFAULT_PROFILE_COLOR,
+    sandboxMode: DEFAULT_SANDBOX_MODE,
+    approvalPolicy: DEFAULT_APPROVAL_POLICY,
+    networkAccess: false
   });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const hasCheckedForUpdatesOnLaunch = useRef(false);
@@ -677,7 +713,10 @@ export function App() {
       baseUrl: selectedProfile.provider.baseUrl ?? "",
       model: selectedProfile.provider.model,
       apiKey: "",
-      iconBackgroundColor: getProfileColor(selectedProfile)
+      iconBackgroundColor: getProfileColor(selectedProfile),
+      sandboxMode: selectedProfile.permissions?.sandboxMode ?? DEFAULT_SANDBOX_MODE,
+      approvalPolicy: selectedProfile.permissions?.approvalPolicy ?? DEFAULT_APPROVAL_POLICY,
+      networkAccess: selectedProfile.permissions?.networkAccess ?? false
     });
     setEditProviderTest(null);
     setEditProviderModels(null);
@@ -789,6 +828,11 @@ export function App() {
         launcherDirectory: form.launcherDirectory || undefined,
         appearance: {
           iconBackgroundColor: sanitizeProfileColor(form.iconBackgroundColor)
+        },
+        permissions: {
+          sandboxMode: form.sandboxMode,
+          approvalPolicy: form.approvalPolicy,
+          networkAccess: form.networkAccess
         },
         provider: {
           type: form.authMode === "chatgpt_account" ? "official_openai" : form.providerType,
@@ -972,6 +1016,21 @@ export function App() {
     }
   }
 
+  async function openSelectedSkydive() {
+    if (!selectedProfile || selectedProfile.auth?.mode !== "chatgpt_account") return;
+    try {
+      const result = await window.codexProfileManager.openOfficialSkydive(selectedProfile.id);
+      showToast(languageText(
+        `�Ѵ� ${selectedProfile.name}������ ChatGPT �н��� Skydive��`,
+        result.pid ? `Launched ${selectedProfile.name}. Select Skydive in the official ChatGPT app.` : "Open the official ChatGPT app and select Skydive.",
+        `������ڧݧ� ${selectedProfile.name} ���ܧ����. ����ܧ� Skydive �ߧ� �ߧ٧�� ChatGPT.`
+      ));
+      window.setTimeout(() => void refresh(), 1200);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Failed to open the official Skydive client.");
+    }
+  }
+
   async function deleteSelectedProfile() {
     if (!selectedProfile) return;
     const confirmed = window.confirm(languageText(
@@ -1018,6 +1077,11 @@ export function App() {
         appearance: {
           iconBackgroundColor: sanitizeProfileColor(editForm.iconBackgroundColor)
         },
+        permissions: {
+          sandboxMode: editForm.sandboxMode,
+          approvalPolicy: editForm.approvalPolicy,
+          networkAccess: editForm.networkAccess
+        },
         provider: {
           displayName: editForm.providerName,
           baseUrl: editForm.baseUrl,
@@ -1027,7 +1091,14 @@ export function App() {
       });
       await refresh();
       setSelectedProfileId(result.profile.id);
-      setEditForm((current) => ({ ...current, apiKey: "", iconBackgroundColor: getProfileColor(result.profile) }));
+      setEditForm((current) => ({
+        ...current,
+        apiKey: "",
+        iconBackgroundColor: getProfileColor(result.profile),
+        sandboxMode: result.profile.permissions.sandboxMode,
+        approvalPolicy: result.profile.permissions.approvalPolicy,
+        networkAccess: result.profile.permissions.networkAccess
+      }));
       showToast(languageText(`已保存 ${result.profile.name}，配置和启动器已更新。`, `Updated ${result.profile.name}. Config and launcher were regenerated.`, `Профиль ${result.profile.name} сохранён. Конфигурация и ярлык обновлены.`));
     } catch (error) {
       showToast(error instanceof Error ? error.message : languageText("保存失败。", "Failed to update profile.", "Не удалось сохранить профиль."));
@@ -1377,6 +1448,12 @@ export function App() {
                   <Play size={15} />
                   {t.open}
                 </button>
+                {(selectedProfile.auth?.mode ?? "api_key") === "chatgpt_account" ? (
+                  <button className="button secondary" onClick={() => void openSelectedSkydive()} type="button">
+                    <Play size={15} />
+                    Skydive
+                  </button>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -1390,6 +1467,24 @@ export function App() {
                   value={editForm.iconBackgroundColor}
                   onChange={(iconBackgroundColor) => setEditForm({ ...editForm, iconBackgroundColor })}
                 />
+              </div>
+              <div className="edit-box">
+                <h4>{t.permissions}</h4>
+                <p className="field-note">{t.permissionsDesc}</p>
+                <PermissionsEditor
+                  approvalPolicy={editForm.approvalPolicy}
+                  networkAccess={editForm.networkAccess}
+                  sandboxMode={editForm.sandboxMode}
+                  t={t}
+                  onApprovalPolicyChange={(approvalPolicy) => setEditForm({ ...editForm, approvalPolicy })}
+                  onNetworkAccessChange={(networkAccess) => setEditForm({ ...editForm, networkAccess })}
+                  onSandboxModeChange={(sandboxMode) => setEditForm({ ...editForm, sandboxMode })}
+                />
+                <div className="button-row">
+                  <button className="button secondary" disabled={isUpdatingProfile} onClick={() => void saveSelectedProfile()} type="button">
+                    {isUpdatingProfile ? t.saving : t.savePermissions}
+                  </button>
+                </div>
               </div>
               {(selectedProfile.auth?.mode ?? "api_key") === "chatgpt_account" ? (
                 <div className="edit-box account-profile-box">
@@ -2077,7 +2172,7 @@ function AboutPage({
 
       <section className="about-link-grid">
         <AboutCard icon={<User size={22} />} label={t.author} note={appInfo?.author ?? t.authorNote} onClick={() => onOpenExternal(appInfo?.authorUrl)} />
-        <AboutCard icon={<Github size={22} />} label={t.repository} note={t.repositoryNote} onClick={() => onOpenExternal(appInfo?.repositoryUrl)} />
+        <AboutCard icon={<GitBranch size={22} />} label={t.repository} note={t.repositoryNote} onClick={() => onOpenExternal(appInfo?.repositoryUrl)} />
         <AboutCard icon={<Heart size={22} />} label={t.sponsor} note={t.sponsorNote} tone="warm" onClick={() => onOpenExternal(appInfo?.sponsorUrl)} />
         <AboutCard icon={<MessageSquare size={22} />} label={t.feedback} note={t.feedbackNote} onClick={() => onOpenExternal(appInfo?.issuesUrl)} />
       </section>
@@ -2261,6 +2356,21 @@ function WizardBody({
           value={form.iconBackgroundColor}
           onChange={(iconBackgroundColor) => onChange({ ...form, iconBackgroundColor })}
         />
+        <div className="permissions-form-section">
+          <div className="history-section-heading">
+            <span>{t.permissions}</span>
+          </div>
+          <p className="field-note">{t.permissionsDesc}</p>
+          <PermissionsEditor
+            approvalPolicy={form.approvalPolicy}
+            networkAccess={form.networkAccess}
+            sandboxMode={form.sandboxMode}
+            t={t}
+            onApprovalPolicyChange={(approvalPolicy) => onChange({ ...form, approvalPolicy })}
+            onNetworkAccessChange={(networkAccess) => onChange({ ...form, networkAccess })}
+            onSandboxModeChange={(sandboxMode) => onChange({ ...form, sandboxMode })}
+          />
+        </div>
         <label className="toggle-card">
           <input checked={form.inheritDefaultConfig} onChange={(event) => onChange({ ...form, inheritDefaultConfig: event.target.checked })} type="checkbox" />
           <span className="toggle-copy">
@@ -2433,6 +2543,7 @@ function WizardBody({
     <div className="review-box">
       <PathRow label={t.profile} value={form.name || t.missing} />
       <ColorReviewRow color={sanitizeProfileColor(form.iconBackgroundColor)} label={t.profileColorReview} />
+      <PathRow label={t.permissionsReview} value={`${form.sandboxMode}, ${form.approvalPolicy}, ${form.networkAccess ? t.yes : t.no}`} />
       <PathRow label={t.authModeReview} value={form.authMode === "chatgpt_account" ? `${t.authModeAccount} (${t.authModeAccountPending})` : form.authMode === "subscription" ? subscriptionStatus?.state === "authorized" ? t.authModeSubscriptionAuthorized : t.authModeSubscriptionPending : t.authModeApiKey} />
       {form.authMode === "api_key" ? (
         <>
@@ -2787,6 +2898,57 @@ function ColorPicker({ label, note, onChange, value }: { label: string; note: st
         />
       </div>
       <p className="field-note">{note}</p>
+    </div>
+  );
+}
+
+function PermissionsEditor({
+  approvalPolicy,
+  networkAccess,
+  sandboxMode,
+  t,
+  onApprovalPolicyChange,
+  onNetworkAccessChange,
+  onSandboxModeChange
+}: {
+  approvalPolicy: ProfileApprovalPolicy;
+  networkAccess: boolean;
+  sandboxMode: ProfileSandboxMode;
+  t: Record<string, string>;
+  onApprovalPolicyChange: (value: ProfileApprovalPolicy) => void;
+  onNetworkAccessChange: (value: boolean) => void;
+  onSandboxModeChange: (value: ProfileSandboxMode) => void;
+}) {
+  return (
+    <div className="permissions-editor">
+      <label>
+        {t.sandboxMode}
+        <select value={sandboxMode} onChange={(event) => onSandboxModeChange(event.target.value as ProfileSandboxMode)}>
+          <option value="read-only">{t.sandboxModeReadOnly}</option>
+          <option value="workspace-write">{t.sandboxModeWorkspaceWrite}</option>
+          <option value="danger-full-access">{t.sandboxModeDangerFullAccess}</option>
+        </select>
+      </label>
+      <label>
+        {t.approvalPolicy}
+        <select value={approvalPolicy} onChange={(event) => onApprovalPolicyChange(event.target.value as ProfileApprovalPolicy)}>
+          <option value="on-request">{t.approvalPolicyOnRequest}</option>
+          <option value="never">{t.approvalPolicyNever}</option>
+        </select>
+      </label>
+      <label className="toggle-card">
+        <input
+          checked={networkAccess}
+          disabled={sandboxMode !== "workspace-write"}
+          onChange={(event) => onNetworkAccessChange(event.target.checked)}
+          type="checkbox"
+        />
+        <span className="toggle-copy">
+          <strong>{t.networkAccess}</strong>
+          <small>{t.networkAccessDesc}</small>
+        </span>
+        <span className="switch-track" aria-hidden="true"><span /></span>
+      </label>
     </div>
   );
 }

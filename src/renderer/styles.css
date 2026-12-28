@@ -783,6 +783,22 @@ code {
   line-height: 18px;
 }
 
+.permissions-editor,
+.permissions-form-section {
+  display: grid;
+  gap: 10px;
+}
+
+.permissions-editor select {
+  width: 100%;
+  min-height: 34px;
+  border: 1px solid #d8dee8;
+  border-radius: 6px;
+  padding: 0 10px;
+  color: #172033;
+  background: #ffffff;
+}
+
 .account-profile-box {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;

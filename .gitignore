@@ -2,6 +2,9 @@ node_modules/
 dist/
 dist-electron/
 dist-app/
+dist-app-latest/
+dist-app-win-arm64-latest/
+dist-app-mac-arm64-latest/
 build/
 .DS_Store
 npm-debug.log*

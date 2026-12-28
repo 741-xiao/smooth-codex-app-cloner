@@ -301,12 +301,8 @@ assert(result.profile.id === "e2e-sandbox", "expected stable slug profile id");
 
 const configPath = path.join(result.profile.paths.codexHome, "config.toml");
 const authPath = path.join(result.profile.paths.codexHome, "auth.json");
-const launcherContents = path.join(result.profile.paths.launcherPath, "Contents");
-const launcherInfoPlist = path.join(launcherContents, "Info.plist");
-const launcherMacosDir = path.join(launcherContents, "MacOS");
-const launcherResourcesDir = path.join(launcherContents, "Resources");
-const launcherIconPath = path.join(launcherResourcesDir, "profile-icon.icns");
-const launcherScript = path.join(result.profile.paths.launcherPath, "Contents", "MacOS", "launcher");
+const isWindows = process.platform === "win32";
+const launcherScript = launcherScriptPath(result.profile);
 const inheritedSkillPath = path.join(result.profile.paths.codexHome, "skills", "sample-skill", "SKILL.md");
 const inheritedPluginManifestPath = path.join(result.profile.paths.codexHome, "plugins", "sample-plugin", ".codex-plugin", "plugin.json");
 const inheritedAgentsPath = path.join(result.profile.paths.codexHome, "AGENTS.md");
@@ -318,18 +314,13 @@ const inheritedSourceProfileSessionPath = path.join(result.profile.paths.codexHo
 const inheritedSessionIndexPath = path.join(result.profile.paths.codexHome, "session_index.jsonl");
 const inheritedHistoryPath = path.join(result.profile.paths.codexHome, "history.jsonl");
 
-const [registryRaw, secretsRaw, configRaw, authRaw, launcherPlistRaw, launcherRaw, launcherStat, launcherContentsStat, launcherMacosStat, launcherResourcesStat, launcherIconStat, inheritedSkillRaw, inheritedPluginRaw, inheritedAgentsRaw, inheritedModelCatalogRaw, inheritedSyncedSessionRaw, inheritedArchivedSessionRaw, inheritedSourceProfileSessionRaw, inheritedSessionIndexRaw, inheritedHistoryRaw] = await Promise.all([
+const [registryRaw, secretsRaw, configRaw, authRaw, launcherRaw, launcherStat, inheritedSkillRaw, inheritedPluginRaw, inheritedAgentsRaw, inheritedModelCatalogRaw, inheritedSyncedSessionRaw, inheritedArchivedSessionRaw, inheritedSourceProfileSessionRaw, inheritedSessionIndexRaw, inheritedHistoryRaw] = await Promise.all([
   fs.readFile(appPaths.profilesFile, "utf8"),
   fs.readFile(appPaths.secretsFile, "utf8"),
   fs.readFile(configPath, "utf8"),
   fs.readFile(authPath, "utf8"),
-  fs.readFile(launcherInfoPlist, "utf8"),
   fs.readFile(launcherScript, "utf8"),
   fs.stat(launcherScript),
-  fs.stat(launcherContents),
-  fs.stat(launcherMacosDir),
-  fs.stat(launcherResourcesDir),
-  fs.stat(launcherIconPath),
   fs.readFile(inheritedSkillPath, "utf8"),
   fs.readFile(inheritedPluginManifestPath, "utf8"),
   fs.readFile(inheritedAgentsPath, "utf8"),
@@ -340,6 +331,25 @@ const [registryRaw, secretsRaw, configRaw, authRaw, launcherPlistRaw, launcherRa
   fs.readFile(inheritedSessionIndexPath, "utf8"),
   fs.readFile(inheritedHistoryPath, "utf8")
 ]);
+let launcherPlistRaw = "";
+let launcherContentsStat = null;
+let launcherMacosStat = null;
+let launcherResourcesStat = null;
+let launcherIconStat = null;
+if (!isWindows) {
+  const launcherContents = path.join(result.profile.paths.launcherPath, "Contents");
+  const launcherInfoPlist = path.join(launcherContents, "Info.plist");
+  const launcherMacosDir = path.join(launcherContents, "MacOS");
+  const launcherResourcesDir = path.join(launcherContents, "Resources");
+  const launcherIconPath = path.join(launcherResourcesDir, "profile-icon.icns");
+  [launcherPlistRaw, launcherContentsStat, launcherMacosStat, launcherResourcesStat, launcherIconStat] = await Promise.all([
+    fs.readFile(launcherInfoPlist, "utf8"),
+    fs.stat(launcherContents),
+    fs.stat(launcherMacosDir),
+    fs.stat(launcherResourcesDir),
+    fs.stat(launcherIconPath)
+  ]);
+}
 
 assert(registryRaw.includes("E2E Sandbox"), "registry should contain profile name");
 assert(registryRaw.includes("Source History"), "registry should contain source profile name");
@@ -352,11 +362,11 @@ assert(configRaw.includes("CODEX_PROFILE_E2E_SANDBOX_API_KEY"), "config should r
 assert(configRaw.includes('temp_env_key = "CODEX_PROFILE_E2E_SANDBOX_API_KEY"'), "config should include Codex temp env key");
 assert((configRaw.match(/\[model_providers\.proxy\]/g) ?? []).length === 1, "config should contain one proxy provider table");
 assert(configRaw.includes("[mcp_servers.example]"), "config should inherit default MCP server settings");
-assert(configRaw.includes(`CODEX_HOME = "${result.profile.paths.codexHome}"`), "config should rewrite inherited CODEX_HOME to the profile home");
-assert(configRaw.includes(`NODE_REPL_TRUSTED_CODE_PATHS = "${result.profile.paths.codexHome}"`), "config should rewrite inherited trusted code paths to the profile home");
-assert(configRaw.includes(`notify = ["${path.join(result.profile.paths.codexHome, "computer-use", "Codex Computer Use.app", "Contents", "SharedSupport", "SkyComputerUseClient.app", "Contents", "MacOS", "SkyComputerUseClient")}", "turn-ended"]`), "config should rewrite inherited notify path to the profile home");
-assert(configRaw.includes(`SKY_CUA_SERVICE_PATH = "${path.join(result.profile.paths.codexHome, "plugins", "cache", "openai-bundled", "computer-use", "1.0.1000387", "Codex Computer Use.app")}"`), "config should rewrite inherited computer-use service path to the profile home");
-assert(!configRaw.includes(`${path.join(testRoot, ".codex")}/`), "config should not keep source CODEX_HOME paths");
+assert(configRaw.includes(`CODEX_HOME = ${JSON.stringify(result.profile.paths.codexHome)}`), "config should rewrite inherited CODEX_HOME to the profile home");
+assert(configRaw.includes(`NODE_REPL_TRUSTED_CODE_PATHS = ${JSON.stringify(result.profile.paths.codexHome)}`), "config should rewrite inherited trusted code paths to the profile home");
+assert(configRaw.includes(`notify = [${JSON.stringify(path.join(result.profile.paths.codexHome, "computer-use", "Codex Computer Use.app", "Contents", "SharedSupport", "SkyComputerUseClient.app", "Contents", "MacOS", "SkyComputerUseClient"))}, "turn-ended"]`), "config should rewrite inherited notify path to the profile home");
+assert(configRaw.includes(`SKY_CUA_SERVICE_PATH = ${JSON.stringify(path.join(result.profile.paths.codexHome, "plugins", "cache", "openai-bundled", "computer-use", "1.0.1000387", "Codex Computer Use.app"))}`), "config should rewrite inherited computer-use service path to the profile home");
+assert(!configRaw.includes(JSON.stringify(path.join(testRoot, ".codex"))), "config should not keep source CODEX_HOME paths");
 assert(!configRaw.includes("codex-home-profiles"), "config should not contain duplicated profile-home fragments");
 assert(configRaw.includes("[features]"), "config should inherit default feature settings");
 assert(inheritedSkillRaw.includes("Sample skill"), "profile should inherit default CODEX_HOME skills");
@@ -384,27 +394,34 @@ assert(JSON.parse(authRaw).auth_mode === "apikey", "auth bootstrap should select
 assert(JSON.parse(authRaw).OPENAI_API_KEY === fakeKey, "auth bootstrap should contain API key for Codex desktop login");
 assert(launcherRaw.includes("--open-profile"), "launcher should delegate profile opening back to the manager");
 assert(launcherRaw.includes(result.profile.id), "launcher should pass the profile id back to the manager");
-assert(launcherRaw.includes("CODEX_PROFILE_MANAGER_LAUNCH"), "launcher should support manager-injected launch mode");
-assert(launcherRaw.includes("--user-data-dir=\"$USER_DATA_DIR\""), "launcher should use manager-injected user-data-dir");
 assert(!launcherRaw.includes(result.profile.paths.userDataDir), "launcher should not contain profile-specific user-data-dir paths");
-assert(launcherContentsStat.isDirectory(), "launcher bundle should contain Contents directory");
-assert(launcherMacosStat.isDirectory(), "launcher bundle should contain Contents/MacOS directory");
-assert(launcherResourcesStat.isDirectory(), "launcher bundle should contain Contents/Resources directory");
-assert(launcherIconStat.isFile(), "launcher bundle should contain generated profile icon");
-assert((launcherStat.mode & 0o111) !== 0, "launcher script should be executable");
-assert(launcherPlistRaw.includes("<key>CFBundleDisplayName</key>"), "Info.plist should define display name");
-assert(launcherPlistRaw.includes("<string>E2E Sandbox</string>"), "Info.plist should contain profile name");
-assert(launcherPlistRaw.includes("<key>CFBundleExecutable</key>"), "Info.plist should define executable");
-assert(launcherPlistRaw.includes("<string>launcher</string>"), "Info.plist should use launcher executable");
-assert(launcherPlistRaw.includes("<key>CFBundleIconFile</key>"), "Info.plist should define profile icon");
-assert(launcherPlistRaw.includes("<string>profile-icon</string>"), "Info.plist should use generated profile icon");
-assert(launcherPlistRaw.includes("local.codexprofilemanager.e2e-sandbox"), "Info.plist should use profile bundle id");
-assert(launcherRaw.startsWith("#!/bin/zsh"), "launcher should be a zsh script");
-assert(launcherRaw.includes("set -euo pipefail"), "launcher should use strict shell mode");
-assert(!launcherRaw.includes(appPaths.masterKeyFile), "launcher should not reference encrypted secret master key");
-assert(!launcherRaw.includes(appPaths.secretsFile), "launcher should not reference encrypted secrets file");
-assert(!launcherRaw.includes("API_KEY="), "launcher should not decrypt an API key");
-await execFileAsync("zsh", ["-n", launcherScript]);
+if (isWindows) {
+  assert(launcherRaw.includes(`"--open-profile=${result.profile.id}"`), "Windows launcher should pass the profile id to the manager");
+  assert(launcherRaw.includes("@echo off"), "Windows launcher should be a cmd script");
+  assert(launcherRaw.includes("start \"\""), "Windows launcher should start the manager process");
+  assert(!launcherRaw.includes("API_KEY="), "Windows launcher should not export an API key");
+} else {
+  assert(launcherRaw.includes("CODEX_PROFILE_MANAGER_LAUNCH"), "launcher should support manager-injected launch mode");
+  assert(launcherRaw.includes("--user-data-dir=\"$USER_DATA_DIR\""), "launcher should use manager-injected user-data-dir");
+  assert(launcherContentsStat.isDirectory(), "launcher bundle should contain Contents directory");
+  assert(launcherMacosStat.isDirectory(), "launcher bundle should contain Contents/MacOS directory");
+  assert(launcherResourcesStat.isDirectory(), "launcher bundle should contain Contents/Resources directory");
+  assert(launcherIconStat.isFile(), "launcher bundle should contain generated profile icon");
+  assert((launcherStat.mode & 0o111) !== 0, "launcher script should be executable");
+  assert(launcherPlistRaw.includes("<key>CFBundleDisplayName</key>"), "Info.plist should define display name");
+  assert(launcherPlistRaw.includes("<string>E2E Sandbox</string>"), "Info.plist should contain profile name");
+  assert(launcherPlistRaw.includes("<key>CFBundleExecutable</key>"), "Info.plist should define executable");
+  assert(launcherPlistRaw.includes("<string>launcher</string>"), "Info.plist should use launcher executable");
+  assert(launcherPlistRaw.includes("<key>CFBundleIconFile</key>"), "Info.plist should define profile icon");
+  assert(launcherPlistRaw.includes("<string>profile-icon</string>"), "Info.plist should use generated profile icon");
+  assert(launcherPlistRaw.includes("local.codexprofilemanager.e2e-sandbox"), "Info.plist should use profile bundle id");
+  assert(launcherRaw.startsWith("#!/bin/zsh"), "launcher should be a zsh script");
+  assert(launcherRaw.includes("set -euo pipefail"), "launcher should use strict shell mode");
+  assert(!launcherRaw.includes(appPaths.masterKeyFile), "launcher should not reference encrypted secret master key");
+  assert(!launcherRaw.includes(appPaths.secretsFile), "launcher should not reference encrypted secrets file");
+  assert(!launcherRaw.includes("API_KEY="), "launcher should not decrypt an API key");
+  await execFileAsync("zsh", ["-n", launcherScript]);
+}
 await permanentlyDeleteProfile(sourceProfileResult.profile.id);
 
 const updatedKey = "sk-test-verify-profile-update";
@@ -513,7 +530,7 @@ const officialResult = await createProfile({
 });
 const officialConfigPath = path.join(officialResult.profile.paths.codexHome, "config.toml");
 const officialAuthPath = path.join(officialResult.profile.paths.codexHome, "auth.json");
-const officialLauncherScript = path.join(officialResult.profile.paths.launcherPath, "Contents", "MacOS", "launcher");
+const officialLauncherScript = launcherScriptPath(officialResult.profile);
 const [officialConfigRaw, officialAuthRaw, officialLauncherRaw] = await Promise.all([
   fs.readFile(officialConfigPath, "utf8"),
   fs.readFile(officialAuthPath, "utf8"),
@@ -552,7 +569,7 @@ const accountResult = await createProfile({
 });
 const accountConfigPath = path.join(accountResult.profile.paths.codexHome, "config.toml");
 const accountAuthPath = path.join(accountResult.profile.paths.codexHome, "auth.json");
-const accountLauncherScript = path.join(accountResult.profile.paths.launcherPath, "Contents", "MacOS", "launcher");
+const accountLauncherScript = launcherScriptPath(accountResult.profile);
 const [accountConfigRaw, accountLauncherRaw] = await Promise.all([
   fs.readFile(accountConfigPath, "utf8"),
   fs.readFile(accountLauncherScript, "utf8")
@@ -582,6 +599,12 @@ function assert(condition, message) {
 function assertExtractedModels(payload, expectedIds, message) {
   const actualIds = extractModelOptions(payload).map((model) => model.id);
   assert(JSON.stringify(actualIds) === JSON.stringify(expectedIds), message);
+}
+
+function launcherScriptPath(profile) {
+  return process.platform === "win32"
+    ? profile.paths.launcherPath
+    : path.join(profile.paths.launcherPath, "Contents", "MacOS", "launcher");
 }
 
 async function fileExists(targetPath) {

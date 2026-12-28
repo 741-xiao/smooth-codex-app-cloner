@@ -14,7 +14,8 @@ import { listProviderModels, testProvider } from "./provider-test.js";
 import { deleteProfileSecrets, getApiKey, upsertApiKey } from "./secrets.js";
 import { getRuntimeStatus as inspectRuntimeStatus } from "./runtime.js";
 import { cancelSubscriptionAuthorization, getAuthorizedSubscriptionConfig } from "./subscription-auth.js";
-import type { ConfigBackupInfo, CreateProfileInput, CreateProfileResult, LauncherResult, ManagedProfile, ProfileProviderModelsInput, ProfileProviderTestInput, ProfileRuntimeInfo, ProviderModelsResult, ProviderTestResult, ReauthorizeSubscriptionProfileInput, RestoreConfigBackupInput, RestoreConfigBackupResult, SessionHistorySyncResolvedSource, UpdateProfileInput, UpdateProfileResult } from "../shared/types.js";
+import { assertOfficialSkydiveProfile, getSkydiveIntegrationStatus, resolveDualChannelRoutes, resolveProviderRoute } from "./provider-router.js";
+import type { ConfigBackupInfo, CreateProfileInput, CreateProfileResult, DualChannelRoutePlan, LauncherResult, ManagedProfile, ProfileProviderModelsInput, ProfileProviderTestInput, ProfileRuntimeInfo, ProviderModelsResult, ProviderRoute, ProviderRoutePlan, ProviderTestResult, ReauthorizeSubscriptionProfileInput, RestoreConfigBackupInput, RestoreConfigBackupResult, SessionHistorySyncResolvedSource, SkydiveLaunchResult, UpdateProfileInput, UpdateProfileResult } from "../shared/types.js";
 
 export { listProfiles };
 
@@ -34,6 +35,29 @@ interface LaunchLog {
 
 export async function getRuntimeStatus(): Promise<ProfileRuntimeInfo[]> {
   return inspectRuntimeStatus(await listProfiles());
+}
+
+export function getProviderRoute(input: { profileId: string; route: ProviderRoute }): Promise<ProviderRoutePlan> {
+  return mustFindProfile(input.profileId).then((profile) => resolveProviderRoute(profile, input.route));
+}
+
+export async function getDualChannelRoutes(input: { programmingProfileId: string; skydiveProfileId: string }): Promise<DualChannelRoutePlan> {
+  const [programmingProfile, skydiveProfile] = await Promise.all([
+    mustFindProfile(input.programmingProfileId),
+    mustFindProfile(input.skydiveProfileId)
+  ]);
+  return resolveDualChannelRoutes(programmingProfile, skydiveProfile);
+}
+
+export async function openOfficialSkydive(profileId: string): Promise<SkydiveLaunchResult> {
+  const profile = await mustFindProfile(profileId);
+  assertOfficialSkydiveProfile(profile);
+  const launch = await openProfile(profileId);
+  return {
+    pid: launch.pid,
+    nextAction: "select_skydive_in_chatgpt",
+    integration: getSkydiveIntegrationStatus()
+  };
 }
 
 export async function listConfigBackups(profileId: string): Promise<ConfigBackupInfo[]> {
@@ -310,6 +334,9 @@ export async function openProfile(profileId: string): Promise<{ pid: number | nu
     profileName: profile.name,
     authMode: profile.auth?.mode ?? "api_key",
     providerType: profile.provider.type,
+    sandboxMode: profile.permissions.sandboxMode,
+    approvalPolicy: profile.permissions.approvalPolicy,
+    networkAccess: profile.permissions.networkAccess,
     codexAppPath: profile.paths.codexAppPath,
     codexHome: profile.paths.codexHome,
     userDataDir: profile.paths.userDataDir

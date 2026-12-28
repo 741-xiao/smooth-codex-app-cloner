@@ -65,8 +65,18 @@ function renderConfig(profile: ManagedProfile): string {
   const lines: string[] = [
     `model = ${tomlString(profile.provider.model)}`,
     `model_reasoning_effort = ${tomlString(profile.provider.reasoningEffort)}`,
+    `approval_policy = ${tomlString(profile.permissions.approvalPolicy)}`,
+    `sandbox_mode = ${tomlString(profile.permissions.sandboxMode)}`,
     ""
   ];
+
+  if (profile.permissions.sandboxMode === "workspace-write") {
+    lines.push(
+      "[sandbox_workspace_write]",
+      `network_access = ${profile.permissions.networkAccess}`,
+      ""
+    );
+  }
 
   if (profile.provider.type === "third_party_responses") {
     lines.unshift(`model_provider = ${tomlString(profile.provider.id)}`);
@@ -89,9 +99,26 @@ function renderRootConfig(profile: ManagedProfile): string {
   const lines = [
     ...(profile.provider.type === "third_party_responses" ? [`model_provider = ${tomlString(profile.provider.id)}`] : []),
     `model = ${tomlString(profile.provider.model)}`,
-    `model_reasoning_effort = ${tomlString(profile.provider.reasoningEffort)}`
+    `model_reasoning_effort = ${tomlString(profile.provider.reasoningEffort)}`,
+    `approval_policy = ${tomlString(profile.permissions.approvalPolicy)}`,
+    `sandbox_mode = ${tomlString(profile.permissions.sandboxMode)}`
   ];
   return lines.join("\n");
+}
+
+function renderPermissionsConfig(profile: ManagedProfile, preservedWorkspaceSettings = ""): string {
+  if (profile.permissions.sandboxMode !== "workspace-write" && !preservedWorkspaceSettings.trim()) {
+    return "";
+  }
+
+  const lines = [
+    "[sandbox_workspace_write]",
+    preservedWorkspaceSettings.trim()
+  ];
+  if (profile.permissions.sandboxMode === "workspace-write") {
+    lines.push(`network_access = ${profile.permissions.networkAccess}`);
+  }
+  return lines.filter(Boolean).join("\n");
 }
 
 function renderProviderConfig(profile: ManagedProfile): string {
@@ -891,11 +918,12 @@ function isSafeGlobalWorkspaceRoot(value: string): boolean {
     && !normalized.startsWith("//?/unc/mac/");
 }
 
-function renderManagedConfig(profile: ManagedProfile): string {
+function renderManagedConfig(profile: ManagedProfile, preservedWorkspaceSettings = ""): string {
   const body = [
     "# --- Codex Profile Manager managed settings ---",
     "# These settings are managed so this profile can override inherited defaults.",
     renderRootConfig(profile),
+    renderPermissionsConfig(profile, preservedWorkspaceSettings),
     renderProviderConfig(profile),
     "# --- End Codex Profile Manager managed settings ---"
   ].filter(Boolean).join("\n");
@@ -919,7 +947,14 @@ function normalizeManagedConfigBoundaries(config: string): string {
 }
 
 function removeInheritedRootOverrides(config: string): string {
-  const rootKeys = new Set(["model", "model_provider", "model_reasoning_effort"]);
+  const rootKeys = new Set([
+    "model",
+    "model_provider",
+    "model_reasoning_effort",
+    "approval_policy",
+    "sandbox_mode",
+    "default_permissions"
+  ]);
   const lines = config.split("\n");
   let inRoot = true;
 
@@ -937,6 +972,28 @@ function removeInheritedRootOverrides(config: string): string {
     })
     .join("\n")
     .trimEnd();
+}
+
+function removeSandboxWorkspaceWriteConfig(config: string): string {
+  return config
+    .replace(
+      /\n?\[sandbox_workspace_write\]\n[\s\S]*?(?=\n\s*\[[^\]]+\]|$)/g,
+      "\n"
+    )
+    .trimEnd();
+}
+
+function extractSandboxWorkspaceSettings(config: string): string {
+  const match = config.match(/\[sandbox_workspace_write\]\n([\s\S]*?)(?=\n\s*\[[^\]]+\]|$)/);
+  if (!match?.[1]) {
+    return "";
+  }
+
+  return match[1]
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*network_access\s*=/.test(line))
+    .join("\n")
+    .trim();
 }
 
 function removeProviderOverride(config: string, providerId: string): string {
@@ -972,9 +1029,16 @@ function normalizeProfileSpecificConfig(config: string, profile: ManagedProfile)
 }
 
 function mergeManagedConfig(config: string, profile: ManagedProfile): string {
-  const cleanedConfig = rewriteInheritedProfilePaths(removeProviderOverride(removeInheritedRootOverrides(stripManagedConfig(config)), profile.provider.id), profile);
+  const preservedWorkspaceSettings = extractSandboxWorkspaceSettings(config);
+  const cleanedConfig = rewriteInheritedProfilePaths(
+    removeProviderOverride(
+      removeSandboxWorkspaceWriteConfig(removeInheritedRootOverrides(stripManagedConfig(config))),
+      profile.provider.id
+    ),
+    profile
+  );
   const firstTableIndex = cleanedConfig.search(/^\s*\[[^\]]+\]/m);
-  const managedConfig = renderManagedConfig(profile).trim();
+  const managedConfig = renderManagedConfig(profile, preservedWorkspaceSettings).trim();
 
   if (firstTableIndex === -1) {
     const rootConfig = cleanedConfig.trimEnd();

@@ -95,9 +95,20 @@ Build packages:
 ```bash
 npm run package:mac:arm64
 npm run package:win:x64
+npm run package:win:x64:latest
+npm run verify:release-candidate:win:latest
+npm run package:win:arm64:latest
+npm run verify:release-candidate:win:arm64:latest
+npm run package:mac:arm64:latest
+npm run verify:release-candidate:mac:arm64:latest
 ```
 
-Artifacts are written to `dist-app/`.
+The standard Windows build writes NSIS and Portable artifacts to `dist-app/`.
+The latest isolated Windows build writes NSIS, Portable, and unpacked artifacts
+to `dist-app-latest/` and validates the installer, portable executable, update
+metadata, checksums, and packaged `app.asar`.
+Windows ARM64 artifacts use `dist-app-win-arm64-latest/`. macOS ARM64 zip and
+app artifacts use `dist-app-mac-arm64-latest/` and are built on a macOS runner.
 
 ## Documentation
 

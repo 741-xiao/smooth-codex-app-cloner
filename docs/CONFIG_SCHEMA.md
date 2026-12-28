@@ -107,6 +107,17 @@ Rules:
 - Defaults to `#34C759`.
 - The running status badge remains state-colored; this field is only an identity color.
 
+### permissions
+
+Each Profile stores its own Codex execution policy.
+
+- `sandboxMode` is `read-only`, `workspace-write`, or `danger-full-access`.
+- `approvalPolicy` is `on-request` or `never`.
+- `networkAccess` controls command network access for `workspace-write` mode.
+
+Older registry entries without this object are migrated in memory with the
+default `workspace-write`, `on-request`, and network-disabled settings.
+
 ## 4. Provider Types
 
 ### official_openai
@@ -214,7 +225,15 @@ The app owns these keys in generated `config.toml`:
 - `model_provider`
 - `model`
 - `model_reasoning_effort`
+- `approval_policy`
+- `sandbox_mode`
 - `[model_providers.<provider-id>]`
+- `[sandbox_workspace_write]` when the profile uses `workspace-write`
+
+Sandbox and approval settings belong to the Profile record. A Profile never
+uses another Profile's permission values. `sandbox_workspace_write.network_access`
+controls outbound network access for commands running inside that Profile's
+workspace-write sandbox.
 
 The app may preserve these copied settings from an existing Codex config:
 

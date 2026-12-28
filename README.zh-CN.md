@@ -95,9 +95,16 @@ npm run verify:e2e
 ```bash
 npm run package:mac:arm64
 npm run package:win:x64
+npm run package:win:x64:latest
+npm run verify:release-candidate:win:latest
+npm run package:win:arm64:latest
+npm run verify:release-candidate:win:arm64:latest
+npm run package:mac:arm64:latest
+npm run verify:release-candidate:mac:arm64:latest
 ```
 
-产物会输出到 `dist-app/`。
+默认 Windows 构建会输出 NSIS 安装包和 Portable 便携版到 `dist-app/`。
+最新隔离构建使用 `dist-app-latest/`，同时生成 NSIS、Portable 和解压目录，并校验更新元数据、校验和以及打包后的 `app.asar`。
 
 ## 项目文档
 

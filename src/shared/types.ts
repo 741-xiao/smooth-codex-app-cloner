@@ -1,5 +1,7 @@
 export type ProviderType = "official_openai" | "third_party_responses";
 
+export type ProviderRoute = "programming" | "skydive";
+
 export type ProfileAuthMode = "api_key" | "chatgpt_account" | "subscription";
 
 export type SubscriptionAuthorizationState = "pending" | "payment_required" | "selection_required" | "authorized" | "denied" | "expired" | "error";
@@ -12,6 +14,23 @@ export interface SubscriptionAuthorizationOption {
 }
 
 export type ProfileStatus = "active" | "disabled" | "deleted";
+
+/**
+ * Codex execution permissions owned by one managed profile.
+ *
+ * These values map directly to the profile's `config.toml` and deliberately
+ * live with the profile instead of being read from the manager process or a
+ * shared default Codex home.
+ */
+export type ProfileSandboxMode = "read-only" | "workspace-write" | "danger-full-access";
+export type ProfileApprovalPolicy = "on-request" | "never";
+
+export interface ProfilePermissions {
+  sandboxMode: ProfileSandboxMode;
+  approvalPolicy: ProfileApprovalPolicy;
+  /** Allow shell commands to make outbound network requests in workspace-write mode. */
+  networkAccess: boolean;
+}
 
 export type RuntimeStatus = "running" | "not_running" | "unknown" | "error";
 
@@ -78,6 +97,44 @@ export interface ProfileAuthConfig {
   mode: ProfileAuthMode;
 }
 
+export interface ProviderRoutePlan {
+  route: ProviderRoute;
+  profileId: string;
+  transport: "responses" | "official_skydive_desktop";
+  providerId: string | null;
+  baseUrl: string | null;
+  model: string | null;
+  userDataDir: string | null;
+  /** A non-secret reference. The router never returns credential material. */
+  credential:
+    | { kind: "profile_api_key"; providerId: string }
+    | { kind: "chatgpt_desktop_login" };
+  canDispatch: boolean;
+  reason: string;
+}
+
+export interface DualChannelRoutePlan {
+  programming: ProviderRoutePlan;
+  skydive: ProviderRoutePlan;
+}
+
+export interface SkydiveIntegrationStatus {
+  state: "desktop_only" | "unavailable";
+  platform: "darwin" | "win32" | "linux";
+  officialClientDetected: boolean;
+  officialClientPath: string | null;
+  taskSubmission: "unsupported";
+  taskStatusQuery: "unsupported";
+  credentialIsolation: "enforced";
+  detail: string;
+}
+
+export interface SkydiveLaunchResult {
+  pid: number | null;
+  nextAction: "select_skydive_in_chatgpt";
+  integration: SkydiveIntegrationStatus;
+}
+
 export interface ManagedProfile {
   id: string;
   name: string;
@@ -85,6 +142,7 @@ export interface ManagedProfile {
   paths: ProfilePaths;
   provider: ProviderConfig;
   auth: ProfileAuthConfig;
+  permissions: ProfilePermissions;
   appearance: ProfileAppearance;
   launch: LaunchMetadata;
   timestamps: {
@@ -122,6 +180,7 @@ export interface DiagnosticsReport {
       envKeyName: string;
     };
     paths: ProfilePaths;
+    permissions: ProfilePermissions;
     appearance: ProfileAppearance;
     runtime?: ProfileRuntimeInfo;
     backupCount: number;
@@ -165,6 +224,7 @@ export interface CreateProfileInput {
   syncHistory?: SessionHistorySyncInput;
   launcherDirectory?: string;
   appearance?: Partial<ProfileAppearance>;
+  permissions?: Partial<ProfilePermissions>;
   provider: {
     type: ProviderType;
     displayName: string;
@@ -184,6 +244,7 @@ export interface CreateProfileResult {
 export interface UpdateProfileInput {
   profileId: string;
   appearance?: Partial<ProfileAppearance>;
+  permissions?: Partial<ProfilePermissions>;
   provider: {
     displayName: string;
     baseUrl?: string;
@@ -383,6 +444,9 @@ export interface CodexApi {
   testProfileProvider(input: ProfileProviderTestInput): Promise<ProviderTestResult>;
   listProviderModels(input: ProviderModelsInput): Promise<ProviderModelsResult>;
   listProfileProviderModels(input: ProfileProviderModelsInput): Promise<ProviderModelsResult>;
+  getSkydiveIntegrationStatus(): Promise<SkydiveIntegrationStatus>;
+  getProviderRoute(input: { profileId: string; route: ProviderRoute }): Promise<ProviderRoutePlan>;
+  getDualChannelRoutes(input: { programmingProfileId: string; skydiveProfileId: string }): Promise<DualChannelRoutePlan>;
   startSubscriptionAuthorization(input: StartSubscriptionAuthorizationInput): Promise<SubscriptionAuthorizationSession>;
   pollSubscriptionAuthorization(sessionId: string): Promise<SubscriptionAuthorizationStatus>;
   cancelSubscriptionAuthorization(sessionId: string): Promise<{ ok: true }>;
@@ -395,6 +459,7 @@ export interface CodexApi {
   restoreProfile(profileId: string): Promise<{ ok: true }>;
   generateLauncher(profileId: string): Promise<LauncherResult>;
   openProfile(profileId: string): Promise<{ pid: number | null }>;
+  openOfficialSkydive(profileId: string): Promise<SkydiveLaunchResult>;
   stopProfile(profileId: string): Promise<{ ok: true }>;
   restartProfile(profileId: string): Promise<{ pid: number | null }>;
   listWorktrees(repositoryPath: string): Promise<WorktreeInfo[]>;

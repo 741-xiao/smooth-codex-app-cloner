@@ -11,11 +11,14 @@ import {
   createProfile,
   deleteProfile,
   generateProfileLauncher,
+  getDualChannelRoutes,
+  getProviderRoute,
   getRuntimeStatus,
   listProfileProviderModels,
   listConfigBackups,
   listProfiles,
   openProfile,
+  openOfficialSkydive,
   permanentlyDeleteProfile,
   refreshActiveProfileLaunchers,
   reauthorizeSubscriptionProfile,
@@ -35,6 +38,7 @@ import { listMcpServers, listSkills } from "./skills-service.js";
 import { readConfig, writeConfig } from "./config-service.js";
 import { getAppServerTelemetrySnapshot, ingestAppServerEvent } from "./app-server-telemetry.js";
 import { cancelSubscriptionAuthorization, pollSubscriptionAuthorization, startSubscriptionAuthorization, trackDesktopGrowthEvent } from "./subscription-auth.js";
+import { getSkydiveIntegrationStatus } from "./provider-router.js";
 import type { AnnouncementItem, AnnouncementLocale, AnnouncementPlatform, AnnouncementResult, AnnouncementTranslation, CreateProfileInput, ProfileProviderModelsInput, ProfileProviderTestInput, ProviderModelsInput, ProviderTestInput, ReauthorizeSubscriptionProfileInput, RestoreConfigBackupInput, UpdateDownloadEvent, UpdateProfileInput } from "../shared/types.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -323,6 +327,9 @@ function registerIpc(): void {
   ipcMain.handle("profiles:test-provider", (_event, input: ProfileProviderTestInput) => testProfileProvider(input));
   ipcMain.handle("provider:models", (_event, input: ProviderModelsInput) => listProviderModels(input));
   ipcMain.handle("profiles:models", (_event, input: ProfileProviderModelsInput) => listProfileProviderModels(input));
+  ipcMain.handle("skydive:status", () => getSkydiveIntegrationStatus());
+  ipcMain.handle("provider:route", (_event, input) => getProviderRoute(input));
+  ipcMain.handle("provider:dual-route", (_event, input) => getDualChannelRoutes(input));
   ipcMain.handle("subscription-auth:start", async (_event, input) => {
     const state = await readAnnouncementState();
     return startSubscriptionAuthorization({
@@ -350,6 +357,7 @@ function registerIpc(): void {
   ipcMain.handle("profiles:restore", (_event, profileId: string) => restoreProfile(profileId));
   ipcMain.handle("profiles:generate-launcher", (_event, profileId: string) => generateProfileLauncher(profileId));
   ipcMain.handle("profiles:open", (_event, profileId: string) => openProfile(profileId));
+  ipcMain.handle("skydive:open", (_event, profileId: string) => openOfficialSkydive(profileId));
   ipcMain.handle("profiles:stop", (_event, profileId: string) => stopProfile(profileId));
   ipcMain.handle("profiles:restart", (_event, profileId: string) => restartProfile(profileId));
   ipcMain.handle("worktrees:list", (_event, repositoryPath: string) => listWorktrees(repositoryPath));

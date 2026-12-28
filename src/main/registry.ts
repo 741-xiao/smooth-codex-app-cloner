@@ -2,9 +2,12 @@ import path from "node:path";
 import { ensureDir, readJsonFile, writeJsonFile } from "./fs-utils.js";
 import { getAppPaths, isWindowsCodexGuiExecutable, launcherFileName, resolveCodexDesktopApp, slugifyProfileName } from "./paths.js";
 import { pathExists } from "./fs-utils.js";
-import type { CreateProfileInput, ManagedProfile, ProfileRegistry, UpdateProfileInput } from "../shared/types.js";
+import type { CreateProfileInput, ManagedProfile, ProfileApprovalPolicy, ProfileRegistry, ProfileSandboxMode, UpdateProfileInput } from "../shared/types.js";
 
 export const DEFAULT_PROFILE_ICON_BACKGROUND_COLOR = "#34C759";
+export const DEFAULT_PROFILE_SANDBOX_MODE: ProfileSandboxMode = "workspace-write";
+export const DEFAULT_PROFILE_APPROVAL_POLICY: ProfileApprovalPolicy = "on-request";
+export const DEFAULT_PROFILE_NETWORK_ACCESS = false;
 
 const EMPTY_REGISTRY: ProfileRegistry = {
   schemaVersion: 1,
@@ -23,14 +26,33 @@ export async function saveRegistry(registry: ProfileRegistry): Promise<void> {
 
 export async function listProfiles(includeDeleted = false): Promise<ManagedProfile[]> {
   const registry = await loadRegistry();
-  registry.profiles = registry.profiles.map(normalizeProfile);
+  let changed = false;
+  registry.profiles = registry.profiles.map((profile) => {
+    const previousPermissions = JSON.stringify(profile.permissions ?? null);
+    const normalized = normalizeProfile(profile);
+    if (previousPermissions !== JSON.stringify(normalized.permissions)) {
+      changed = true;
+    }
+    return normalized;
+  });
+  if (changed) {
+    await saveRegistry(registry);
+  }
   return includeDeleted ? registry.profiles : registry.profiles.filter((profile) => profile.status !== "deleted");
 }
 
 export async function findProfile(profileId: string): Promise<ManagedProfile | null> {
   const registry = await loadRegistry();
   const profile = registry.profiles.find((item) => item.id === profileId);
-  return profile ? normalizeProfile(profile) : null;
+  if (!profile) {
+    return null;
+  }
+  const previousPermissions = JSON.stringify(profile.permissions ?? null);
+  const normalized = normalizeProfile(profile);
+  if (previousPermissions !== JSON.stringify(normalized.permissions)) {
+    await saveRegistry(registry);
+  }
+  return normalized;
 }
 
 export async function createProfileRecord(input: CreateProfileInput): Promise<ManagedProfile> {
@@ -79,6 +101,7 @@ export async function createProfileRecord(input: CreateProfileInput): Promise<Ma
     auth: {
       mode: input.authMode ?? "api_key"
     },
+    permissions: normalizePermissions(input.permissions),
     appearance: {
       iconBackgroundColor: normalizeHexColor(input.appearance?.iconBackgroundColor)
     },
@@ -148,8 +171,13 @@ export async function updateProfileRecord(input: UpdateProfileInput): Promise<Ma
   profile.provider.baseUrl = input.provider.baseUrl;
   profile.provider.model = input.provider.model;
   profile.provider.reasoningEffort = input.provider.reasoningEffort ?? profile.provider.reasoningEffort;
+  const normalizedProfile = normalizeProfile(profile);
+  profile.permissions = {
+    ...normalizedProfile.permissions,
+    ...normalizePermissions(input.permissions, normalizedProfile.permissions)
+  };
   profile.appearance = {
-    ...normalizeProfile(profile).appearance,
+    ...normalizedProfile.appearance,
     ...(input.appearance?.iconBackgroundColor ? { iconBackgroundColor: normalizeHexColor(input.appearance.iconBackgroundColor) } : {})
   };
   profile.timestamps.updatedAt = new Date().toISOString();
@@ -204,7 +232,33 @@ function normalizeProfile(profile: ManagedProfile): ManagedProfile {
   profile.appearance = {
     iconBackgroundColor: normalizeHexColor(profile.appearance?.iconBackgroundColor)
   };
+  profile.permissions = normalizePermissions(profile.permissions);
   return profile;
+}
+
+function normalizePermissions(
+  permissions: ManagedProfile["permissions"] | Partial<ManagedProfile["permissions"]> | undefined,
+  fallback?: ManagedProfile["permissions"]
+): ManagedProfile["permissions"] {
+  const source = permissions ?? {};
+  const base = fallback ?? {
+    sandboxMode: DEFAULT_PROFILE_SANDBOX_MODE,
+    approvalPolicy: DEFAULT_PROFILE_APPROVAL_POLICY,
+    networkAccess: DEFAULT_PROFILE_NETWORK_ACCESS
+  };
+  return {
+    sandboxMode: isSandboxMode(source.sandboxMode) ? source.sandboxMode : base.sandboxMode,
+    approvalPolicy: isApprovalPolicy(source.approvalPolicy) ? source.approvalPolicy : base.approvalPolicy,
+    networkAccess: typeof source.networkAccess === "boolean" ? source.networkAccess : base.networkAccess
+  };
+}
+
+function isSandboxMode(value: unknown): value is ProfileSandboxMode {
+  return value === "read-only" || value === "workspace-write" || value === "danger-full-access";
+}
+
+function isApprovalPolicy(value: unknown): value is ProfileApprovalPolicy {
+  return value === "on-request" || value === "never";
 }
 
 function normalizeHexColor(value: string | undefined): string {
