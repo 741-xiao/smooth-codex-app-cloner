@@ -94,6 +94,36 @@ try {
   assert((updatedConfig.match(/approval_policy\s*=/g) ?? []).length === 1, "approval policy should not be duplicated");
   assert((updatedConfig.match(/sandbox_mode\s*=/g) ?? []).length === 1, "sandbox mode should not be duplicated");
 
+  const corruptedConfigPath = path.join(readOnly.profile.paths.codexHome, "config.toml");
+  await fs.writeFile(corruptedConfigPath, [
+    'network_access = "enabled"',
+    "# --- Codex Profile Manager managed settings ---",
+    "network_access = false",
+    "# --- End Codex Profile Manager managed settings ---",
+    "# --- End Codex Profile Manager managed settings ---",
+    "",
+    "[tui]",
+    "screen_reader_detection_done = true",
+    ""
+  ].join("\n"));
+  await updateProfile({
+    profileId: readOnly.profile.id,
+    permissions: {
+      sandboxMode: "danger-full-access",
+      approvalPolicy: "on-request",
+      networkAccess: false
+    },
+    provider: {
+      displayName: readOnly.profile.provider.displayName,
+      baseUrl: readOnly.profile.provider.baseUrl,
+      model: readOnly.profile.provider.model
+    }
+  });
+  const repairedConfig = await fs.readFile(corruptedConfigPath, "utf8");
+  assert((repairedConfig.match(/# --- Codex Profile Manager managed settings ---/g) ?? []).length === 1, "repair should leave one managed settings block");
+  assert((repairedConfig.match(/# --- End Codex Profile Manager managed settings ---/g) ?? []).length === 1, "repair should remove orphan managed markers");
+  assert(!/^network_access\s*=/m.test(repairedConfig), "repair should remove duplicate root network access");
+
   console.log("Profile permission isolation verification passed.");
 } finally {
   for (const profile of profiles) {

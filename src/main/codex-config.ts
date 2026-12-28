@@ -932,12 +932,14 @@ function renderManagedConfig(profile: ManagedProfile, preservedWorkspaceSettings
 
 function stripManagedConfig(config: string): string {
   const normalizedConfig = normalizeManagedConfigBoundaries(config);
-  return normalizedConfig
+  const withoutManagedBlocks = normalizedConfig
     .replace(
       /\n?# --- Codex Profile Manager managed settings ---[\s\S]*?# --- End Codex Profile Manager managed settings ---\n?/g,
       "\n"
     )
-    .trimEnd();
+    .replace(/^\s*# --- Codex Profile Manager managed settings ---\s*$/gm, "")
+    .replace(/^\s*# --- End Codex Profile Manager managed settings ---\s*$/gm, "");
+  return withoutManagedBlocks.replace(/\n{3,}/g, "\n\n").trimEnd();
 }
 
 function normalizeManagedConfigBoundaries(config: string): string {
@@ -953,7 +955,8 @@ function removeInheritedRootOverrides(config: string): string {
     "model_reasoning_effort",
     "approval_policy",
     "sandbox_mode",
-    "default_permissions"
+    "default_permissions",
+    "network_access"
   ]);
   const lines = config.split("\n");
   let inRoot = true;
@@ -977,14 +980,14 @@ function removeInheritedRootOverrides(config: string): string {
 function removeSandboxWorkspaceWriteConfig(config: string): string {
   return config
     .replace(
-      /\n?\[sandbox_workspace_write\]\n[\s\S]*?(?=\n\s*\[[^\]]+\]|$)/g,
+      /\n?\[sandbox_workspace_write\]\n[\s\S]*?(?=\n\s*(?:\[[^\]]+\]|# --- End Codex Profile Manager managed settings ---)|$)/g,
       "\n"
     )
     .trimEnd();
 }
 
 function extractSandboxWorkspaceSettings(config: string): string {
-  const match = config.match(/\[sandbox_workspace_write\]\n([\s\S]*?)(?=\n\s*\[[^\]]+\]|$)/);
+  const match = config.match(/\[sandbox_workspace_write\]\n([\s\S]*?)(?=\n\s*(?:\[[^\]]+\]|# --- End Codex Profile Manager managed settings ---)|$)/);
   if (!match?.[1]) {
     return "";
   }
