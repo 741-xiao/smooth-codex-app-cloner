@@ -81,12 +81,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: smooth-v0.1.9-windows-x64
+          name: smooth-windows-x64
           if-no-files-found: warn
           retention-days: 14
           path: |
-            dist-app/smooth-Setup-0.1.9-x64.exe
-            dist-app/smooth-Portable-0.1.9-x64.exe
+            dist-app/smooth-Setup-*-x64.exe
+            dist-app/smooth-Setup-*-x64.exe.blockmap
+            dist-app/smooth-Portable-*-x64.exe
             dist-app/latest.yml
-            dist-app/SHA256SUMS-v0.1.9.txt
+            dist-app/SHA256SUMS-v*.txt
             ${{ runner.temp }}/smooth-windows.png

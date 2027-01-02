@@ -3,10 +3,11 @@ import os from "node:os";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { agentTestEnvironment } from "./agent-test-environment.mjs";
 
 const execFileAsync = promisify(execFile);
 const root = await fs.mkdtemp(path.join(os.tmpdir(), "codex-manager-platform-services-"));
-process.env.CODEX_PROFILE_MANAGER_HOME_OVERRIDE = root;
+await agentTestEnvironment(root);
 process.env.CODEX_PROFILE_MANAGER_PLATFORM_OVERRIDE = "win32";
 
 const {
@@ -78,7 +79,7 @@ try {
   const run = await createAgentRun({
     name: "Platform service run",
     projectPath: repo,
-      tasks: [{ id: "one", title: "one", prompt: "unused", command: "echo agent-ok", requiresApproval: true }]
+    tasks: [{ id: "one", title: "one", prompt: "job-smoke", profileId: profile.id, requiresApproval: true }]
   });
   await startAgentRun(run.id);
   let waiting = await getAgentRun(run.id);

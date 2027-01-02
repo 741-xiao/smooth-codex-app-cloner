@@ -1,200 +1,318 @@
-import fs from "node:fs/promises";
 import path from "node:path";
-import { spawn, type ChildProcess } from "node:child_process";
-import { getAppPaths } from "./paths.js";
-import { listProfiles } from "./registry.js";
-import type { AgentRun, AgentRunState, AgentTaskRecord, AgentTaskSpec, CreateAgentRunInput } from "../shared/types.js";
+import fs from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { activeProfile } from "./managed-paths.js";
+import { loadAgentRuns, storeAgentRun } from "./agent-store.js";
+import { executeAgentTask, type TaskResult } from "./agent-runner.js";
+import { archiveWorktree, checkProject, prepareWorktree } from "./agent-workspaces.js";
+import type { AgentRun, AgentTaskRecord, AgentTaskSpec, CreateAgentRunInput } from "../shared/types.js";
 
-const activeProcesses = new Map<string, ChildProcess>();
+const id = z.string().regex(/^[\w-]{1,100}$/);
+const inputSchema = z.strictObject({
+  name: z.string().trim().min(1).max(120),
+  projectPath: z.string().max(4096).refine(path.isAbsolute),
+  maxParallel: z.number().int().min(1).max(8).default(2),
+  tasks: z.array(z.strictObject({
+    id, title: z.string().trim().min(1).max(160), prompt: z.string().trim().min(1).max(24000),
+    role: z.string().trim().max(2000).optional(), profileId: z.string().min(1).max(160),
+    dependsOn: z.array(id).max(63).default([]), isolated: z.boolean().default(true),
+    requiresApproval: z.boolean().default(true), shareResults: z.boolean().default(false)
+  })).min(1).max(64)
+});
+const now = () => new Date().toISOString();
+const active = new Map<string, AbortController>();
+const jobId = (run: AgentRun, task: AgentTaskRecord) => `${run.id}/${task.id}/${task.attempts}`;
+const terminal = (run: AgentRun) => ["SUCCESS", "FAILED", "CANCELED"].includes(run.state);
+let history: AgentRun[] | undefined;
+let queue: Promise<void> = Promise.resolve();
+const pendingWrites = new Set<string>();
 
-export async function listAgentRuns(): Promise<AgentRun[]> {
-  const file = runsFile();
-  const raw = await fs.readFile(file, "utf8").catch(() => "[]");
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? parsed as AgentRun[] : [];
-  } catch {
-    return [];
-  }
+// Only state transitions and persistence are serialized. Git setup and Codex run outside the queue.
+function locked<T>(job: (runs: AgentRun[]) => Promise<T>): Promise<T> {
+  const next = queue.then(async () => {
+    history ??= await loadAgentRuns();
+    return job(history);
+  });
+  queue = next.then(() => undefined, () => undefined);
+  return next;
 }
 
-export async function getAgentRun(runId: string): Promise<AgentRun | null> {
-  return (await listAgentRuns()).find((run) => run.id === runId) ?? null;
+export function listAgentRuns(): Promise<AgentRun[]> {
+  return locked(async runs => {
+    for (const run of runs) {
+      if (pendingWrites.has(run.id)) {
+        try { await storeAgentRun(run); pendingWrites.delete(run.id); }
+        catch { /* Keep the state visible and allow cancellation even on a full disk. */ }
+      }
+    }
+    return runs.map(snapshot);
+  });
+}
+
+function snapshot(run: AgentRun): AgentRun {
+  return { ...structuredClone(run), savePending: pendingWrites.has(run.id) };
+}
+
+export function getAgentRun(runId: string): Promise<AgentRun | null> {
+  return locked(async runs => {
+    const run = runs.find(item => item.id === runId);
+    return run ? snapshot(run) : null;
+  });
 }
 
 export async function createAgentRun(input: CreateAgentRunInput): Promise<AgentRun> {
-  validateDag(input.tasks);
-  const name = input.name.trim();
-  const projectPath = path.resolve(input.projectPath);
-  if (!name || !input.tasks.length) throw new Error("An Agent run needs a name and at least one task.");
-  await fs.stat(projectPath).then((stat) => {
-    if (!stat.isDirectory()) throw new Error("Agent project path must be a directory.");
-  }).catch(() => { throw new Error(`Agent project path does not exist: ${projectPath}`); });
-
-  const now = new Date().toISOString();
+  const parsed = inputSchema.safeParse(input);
+  if (!parsed.success) throw new Error("Invalid task specification. Select a profile and fill in every title and instruction.");
+  const { name, tasks, maxParallel } = parsed.data;
+  validateDag(tasks);
+  for (const profileId of new Set(tasks.map(task => task.profileId))) await activeProfile(profileId);
+  const projectPath = await fs.realpath(parsed.data.projectPath).catch(() => { throw new Error("Project not found."); });
+  const baseCommit = await checkProject(projectPath, tasks.some(task => task.isolated));
   const run: AgentRun = {
-    id: `run-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    name,
-    state: "PENDING",
-    createdAt: now,
-    startedAt: null,
-    finishedAt: null,
-    projectPath,
-    tasks: input.tasks.map((task) => ({
-      ...task,
-      dependsOn: [...(task.dependsOn ?? [])],
-      state: "PENDING",
-      startedAt: null,
-      finishedAt: null,
-      exitCode: null,
-      output: "",
-      error: null
+    id: `run-${randomUUID()}`, name, state: "PENDING", projectPath, maxParallel, baseCommit,
+    createdAt: now(), startedAt: null, finishedAt: null,
+    tasks: tasks.map(task => ({
+      ...task, dependsOn: [...new Set(task.dependsOn)], state: "PENDING", attempts: 0, approved: false,
+      startedAt: null, finishedAt: null, exitCode: null, output: "", error: null
     }))
   };
-  const runs = await listAgentRuns();
-  runs.unshift(run);
-  await saveRuns(runs);
-  return run;
-}
-
-export async function startAgentRun(runId: string): Promise<AgentRun> {
-  const run = await requireRun(runId);
-  if (!["PENDING", "PAUSED", "READY"].includes(run.state)) return run;
-  run.state = "READY";
-  run.startedAt ??= new Date().toISOString();
-  await saveRun(run);
-  void executeRun(run.id);
-  return run;
-}
-
-export async function pauseAgentRun(runId: string): Promise<AgentRun> {
-  const run = await requireRun(runId);
-  if (run.state === "RUNNING" || run.state === "READY") run.state = "PAUSED";
-  await saveRun(run);
-  return run;
-}
-
-export async function cancelAgentRun(runId: string): Promise<AgentRun> {
-  const run = await requireRun(runId);
-  const process = activeProcesses.get(runId);
-  process?.kill();
-  for (const task of run.tasks) {
-    if (["PENDING", "READY", "RUNNING", "WAITING_APPROVAL", "PAUSED"].includes(task.state)) {
-      task.state = "CANCELED";
-      task.finishedAt = new Date().toISOString();
-    }
-  }
-  run.state = "CANCELED";
-  run.finishedAt = new Date().toISOString();
-  await saveRun(run);
-  return run;
-}
-
-export async function approveAgentTask(runId: string, taskId: string): Promise<AgentRun> {
-  const run = await requireRun(runId);
-  const task = run.tasks.find((item) => item.id === taskId);
-  if (!task || task.state !== "WAITING_APPROVAL") throw new Error("This task is not waiting for approval.");
-  task.state = "PENDING";
-  task.requiresApproval = false;
-  run.state = "READY";
-  await saveRun(run);
-  void executeRun(runId);
-  return run;
-}
-
-export async function rejectAgentTask(runId: string, taskId: string): Promise<AgentRun> {
-  const run = await requireRun(runId);
-  const task = run.tasks.find((item) => item.id === taskId);
-  if (!task || task.state !== "WAITING_APPROVAL") throw new Error("This task is not waiting for approval.");
-  task.state = "CANCELED";
-  task.finishedAt = new Date().toISOString();
-  task.error = "Rejected by the user.";
-  run.state = "FAILED";
-  run.finishedAt = new Date().toISOString();
-  await saveRun(run);
-  return run;
-}
-
-async function executeRun(runId: string): Promise<void> {
-  const run = await requireRun(runId);
-  if (run.state === "CANCELED" || run.state === "PAUSED") return;
-  run.state = "RUNNING";
-  await saveRun(run);
-
-  try {
-    while (true) {
-      const next = run.tasks.filter((task) => task.state === "PENDING" && dependenciesSuccessful(run.tasks, task));
-      const blocked = run.tasks.some((task) => task.state === "PENDING" && dependenciesFailed(run.tasks, task));
-      if (blocked) throw new Error("A task dependency failed, so the run cannot continue.");
-      if (!next.length) break;
-      const approvalTask = next.find((task) => task.requiresApproval);
-      if (approvalTask) {
-        approvalTask.state = "WAITING_APPROVAL";
-        run.state = "WAITING_APPROVAL";
-        await saveRun(run);
-        return;
-      }
-      await Promise.all(next.map((task) => executeTask(run, task)));
-      const refreshed = await requireRun(runId);
-      Object.assign(run, refreshed);
-      if ((run.state as AgentRunState) === "CANCELED" || (run.state as AgentRunState) === "PAUSED") return;
-    }
-
-    const failed = run.tasks.some((task) => task.state === "FAILED");
-    run.state = failed ? "FAILED" : "SUCCESS";
-    run.finishedAt = new Date().toISOString();
-    await saveRun(run);
-  } catch (error) {
-    run.state = "FAILED";
-    run.finishedAt = new Date().toISOString();
-    const message = error instanceof Error ? error.message : String(error);
-    const pending = run.tasks.find((task) => task.state === "PENDING");
-    if (pending) pending.error = message;
-    await saveRun(run);
-  }
-}
-
-async function executeTask(run: AgentRun, task: AgentTaskRecord): Promise<void> {
-  task.state = "RUNNING";
-  task.startedAt = new Date().toISOString();
-  await saveRun(run);
-  const profile = task.profileId ? (await listProfiles(true)).find((item) => item.id === task.profileId) : null;
-  const environment = { ...process.env, ...(profile ? { CODEX_HOME: profile.paths.codexHome } : {}) };
-  const command = task.command?.trim() || "codex";
-  const args = task.command?.trim() ? [] : ["exec", "--json", task.prompt];
-  const child = process.platform === "win32"
-    ? spawn("cmd.exe", ["/d", "/s", "/c", [command, ...args.map(quoteShellArgument)].join(" ")], { cwd: task.worktreePath || run.projectPath, env: environment })
-    : spawn(command, args, { cwd: task.worktreePath || run.projectPath, env: environment });
-  activeProcesses.set(run.id, child);
-  const chunks: string[] = [];
-  child.stdout?.on("data", (chunk) => chunks.push(String(chunk)));
-  child.stderr?.on("data", (chunk) => chunks.push(String(chunk)));
-  await new Promise<void>((resolve) => {
-    child.once("error", (error) => {
-      task.state = "FAILED";
-      task.error = error.message;
-      task.finishedAt = new Date().toISOString();
-      resolve();
-    });
-    child.once("exit", (code, signal) => {
-      task.output = chunks.join("").slice(-200_000);
-      task.exitCode = code;
-      task.finishedAt = new Date().toISOString();
-      task.state = signal ? "CANCELED" : code === 0 ? "SUCCESS" : "FAILED";
-      if (code !== 0 && !task.error) task.error = `Agent task exited with code ${code ?? "unknown"}.`;
-      resolve();
-    });
+  return locked(async runs => {
+    await storeAgentRun(run);
+    runs.unshift(run);
+    return structuredClone(run);
   });
-  activeProcesses.delete(run.id);
-  await saveRun(run);
 }
 
-function dependenciesSuccessful(tasks: AgentTaskRecord[], task: AgentTaskRecord): boolean {
-  return (task.dependsOn ?? []).every((id) => tasks.find((item) => item.id === id)?.state === "SUCCESS");
+function requireTask(run: AgentRun, taskId: string): AgentTaskRecord {
+  const task = run.tasks.find(item => item.id === taskId);
+  if (!task) throw new Error("Task not found.");
+  return task;
 }
 
-function dependenciesFailed(tasks: AgentTaskRecord[], task: AgentTaskRecord): boolean {
-  return (task.dependsOn ?? []).some((id) => ["FAILED", "CANCELED"].includes(tasks.find((item) => item.id === id)?.state ?? ""));
+function finish(run: AgentRun, state: "SUCCESS" | "FAILED" | "CANCELED"): void {
+  run.state = state;
+  run.finishedAt ??= now();
+  run.dispatchPaused = false;
+}
+
+function dispatch(run: AgentRun): AgentTaskRecord[] {
+  const jobs: AgentTaskRecord[] = [];
+  if (terminal(run) || !run.startedAt && run.state !== "CANCELING") return jobs;
+  const tasks = run.tasks;
+  let running = tasks.filter(t => t.state === "RUNNING" || t.state === "CANCELING").length;
+  if (run.state === "CANCELING") {
+    if (!running) finish(run, "CANCELED");
+    return jobs;
+  }
+  const inputs = (task: AgentTaskRecord) => (task.dependsOn ?? []).map(key => requireTask(run, key));
+  for (const task of tasks) if (task.state === "BLOCKED") task.state = "PENDING";
+  // A dependency can appear later in the array. Propagate failure through the entire DAG.
+  let changed: boolean;
+  do {
+    changed = false;
+    for (const task of tasks) {
+      if (task.state === "PENDING" && inputs(task).some(t => ["FAILED", "CANCELED", "BLOCKED"].includes(t.state))) {
+        task.state = "BLOCKED";
+        changed = true;
+      }
+    }
+  } while (changed);
+  if (!run.dispatchPaused) {
+    for (const task of tasks) {
+      if (task.state !== "PENDING" || !inputs(task).every(t => t.state === "SUCCESS")) continue;
+      if (task.requiresApproval && !task.approved) {
+        task.state = "WAITING_APPROVAL";
+      } else if (running < run.maxParallel) {
+        task.state = "RUNNING";
+        task.startedAt = now();
+        task.attempts++;
+        running++;
+        jobs.push(task);
+      }
+    }
+  }
+  if (tasks.every(t => ["SUCCESS", "FAILED", "CANCELED", "BLOCKED"].includes(t.state))) {
+    finish(run, tasks.every(t => t.state === "SUCCESS") ? "SUCCESS" : "FAILED");
+  } else if (run.dispatchPaused) run.state = "PAUSED";
+  else if (running) run.state = "RUNNING";
+  else if (tasks.some(t => t.state === "WAITING_APPROVAL")) run.state = "WAITING_APPROVAL";
+  else run.state = "PAUSED";
+  return jobs;
+}
+
+function mutate(runId: string, update: (run: AgentRun) => void | Promise<void>, retainOnFailure = false): Promise<AgentRun> {
+  return locked(async runs => {
+    const index = runs.findIndex(item => item.id === runId && !item.legacy);
+    if (index < 0) throw new Error("Agent run not found or read-only.");
+    let run = structuredClone(runs[index]);
+    await update(run);
+    const fallback = retainOnFailure ? structuredClone(run) : undefined;
+    let jobs = dispatch(run);
+    try {
+      await storeAgentRun(run);
+      pendingWrites.delete(run.id);
+    } catch (error) {
+      if (!fallback) throw error;
+      // A process may already have exited, or a stop may be required immediately.
+      // Retain those facts but never dispatch a new process without a durable record.
+      run = fallback;
+      run.dispatchPaused = true;
+      jobs = dispatch(run);
+      pendingWrites.add(run.id);
+    }
+    runs[index] = run;
+    for (const task of run.tasks) if (task.state === "CANCELING") active.get(jobId(run, task))?.abort();
+    for (const task of jobs) {
+      const controller = new AbortController();
+      active.set(jobId(run, task), controller);
+      void runAttempt(run, task, controller.signal)
+        .finally(() => active.delete(jobId(run, task)));
+    }
+    return snapshot(run);
+  });
+}
+
+async function runAttempt(run: AgentRun, task: AgentTaskRecord, signal: AbortSignal): Promise<void> {
+  let result: TaskResult;
+  try {
+    await activeProfile(task.profileId);
+    if (path.relative(run.projectPath, await fs.realpath(run.projectPath))) throw new Error("Project path changed.");
+    await checkProject(run.projectPath, !!task.isolated);
+    signal.throwIfAborted();
+    let ready = run;
+    if (task.isolated) {
+      const tree = await prepareWorktree(run, task);
+      ready = await mutate(run.id, draft => {
+        const current = requireTask(draft, task.id);
+        if (current.attempts === task.attempts) Object.assign(current, tree);
+      });
+    }
+    signal.throwIfAborted();
+    result = await executeAgentTask(ready, requireTask(ready, task.id), signal);
+  } catch (error) {
+    const detail = error instanceof Error && !("code" in error) && !error.message.startsWith("Git command failed")
+      ? error.message : "Check the profile, project and worktree status.";
+    result = { exitCode: null, output: "", error: detail };
+  }
+  await mutate(run.id, draft => {
+    const current = requireTask(draft, task.id);
+    if (task.attempts !== current.attempts || !["CANCELING", "RUNNING"].includes(current.state)) return;
+    current.finishedAt = now();
+    if (signal.aborted || current.state === "CANCELING") {
+      current.state = current.pauseRequested ? "PAUSED" : "CANCELED";
+      current.pauseRequested = false;
+      current.approved = false;
+    } else {
+      Object.assign(current, result);
+      current.state = result.error ? "FAILED" : "SUCCESS";
+    }
+  }, true);
+}
+
+export const startAgentRun = (runId: string) => mutate(runId, run => {
+  if (run.state !== "PENDING" && !run.dispatchPaused) throw new Error("Run is not waiting to start.");
+  run.state = "READY";
+  run.startedAt ??= now();
+  run.dispatchPaused = false;
+});
+
+export const pauseAgentRun = (runId: string) => mutate(runId, run => {
+  if (!run.startedAt || terminal(run) || run.state === "CANCELING") throw new Error("Run is not active.");
+  run.dispatchPaused = true;
+}, true);
+
+function stopTask(task: AgentTaskRecord, pause: boolean): void {
+  if (["RUNNING", "CANCELING"].includes(task.state)) {
+    task.pauseRequested = pause;
+    task.state = "CANCELING";
+  } else {
+    task.state = pause ? "PAUSED" : "CANCELED";
+    task.finishedAt = pause ? null : now();
+  }
+}
+
+export const cancelAgentRun = (runId: string) => mutate(runId, run => {
+  if (terminal(run)) throw new Error("Run has already finished.");
+  run.state = "CANCELING";
+  for (const task of run.tasks) {
+    if (!["FAILED", "SUCCESS", "CANCELED", "BLOCKED"].includes(task.state)) stopTask(task, false);
+  }
+}, true);
+
+function resetTask(task: AgentTaskRecord) {
+  if (task.archived) throw new Error("Restore the worktree first.");
+  task.state = "PENDING";
+  task.startedAt = task.finishedAt = null;
+  task.error = null;
+  task.output = "";
+  task.exitCode = null;
+  task.approved = false;
+}
+
+export const controlAgentTask = (runId: string, taskId: string, action: "pause" | "resume" | "cancel") => mutate(runId, run => {
+  if (!run.startedAt || terminal(run) || run.state === "CANCELING") throw new Error("Run is not active.");
+  const task = requireTask(run, taskId);
+  if (action === "resume" && task.state === "PAUSED") resetTask(task);
+  else if (["pause", "cancel"].includes(action) && ["PENDING", "RUNNING", "WAITING_APPROVAL", "PAUSED"].includes(task.state)) {
+    stopTask(task, action === "pause");
+  } else throw new Error("Task state has changed.");
+}, action === "pause" || action === "cancel");
+
+export const retryAgentTask = (runId: string, taskId: string) => mutate(runId, run => {
+  const task = requireTask(run, taskId);
+  if (run.state === "CANCELING" || !["FAILED", "CANCELED"].includes(task.state)) throw new Error("Only stopped or failed tasks can be retried.");
+  resetTask(task);
+  run.startedAt ??= now();
+  run.finishedAt = null;
+  run.state = "READY";
+});
+
+function decideTask(runId: string, taskId: string, approve: boolean) {
+  return mutate(runId, run => {
+    const task = requireTask(run, taskId);
+    if (task.state !== "WAITING_APPROVAL") throw new Error("This task is not waiting for approval.");
+    if (approve) {
+      task.approved = true;
+      task.state = "PENDING";
+    } else {
+      stopTask(task, false);
+      task.error = "Rejected by the user.";
+    }
+  });
+}
+
+export const approveAgentTask = (runId: string, taskId: string) => decideTask(runId, taskId, true);
+export const rejectAgentTask = (runId: string, taskId: string) => decideTask(runId, taskId, false);
+
+export const manageAgentWorktree = (runId: string, taskId: string, action: "archive" | "restore") => mutate(runId, async run => {
+  const task = requireTask(run, taskId);
+  if (!task.worktreePath || !["SUCCESS", "FAILED", "CANCELED"].includes(task.state)) throw new Error("Finish the task before archiving.");
+  if (action === "archive" && !task.archived) {
+    await archiveWorktree(run, task);
+    task.archived = true;
+  } else if (action === "restore" && task.archived) {
+    Object.assign(task, await prepareWorktree(run, task, true));
+  } else throw new Error("Worktree state changed.");
+}, true);
+
+export function hasActiveAgents(): boolean {
+  return active.size > 0 || !!history?.some(run => !run.legacy && !!run.startedAt && !terminal(run) && !run.dispatchPaused);
+}
+
+export async function stopActiveAgents(): Promise<void> {
+  const runs = await listAgentRuns();
+  for (const run of runs) {
+    if (!run.legacy && run.startedAt && !terminal(run) && (!run.dispatchPaused || run.tasks.some(t => ["RUNNING", "CANCELING"].includes(t.state)))) {
+      await cancelAgentRun(run.id).catch(async error => {
+        const latest = await getAgentRun(run.id);
+        if (!latest || !terminal(latest)) throw error;
+      });
+    }
+  }
+  const deadline = Date.now() + 15000;
+  while (active.size && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 80));
+  if (active.size) throw new Error("Some Agent processes are still stopping.");
 }
 
 function validateDag(tasks: AgentTaskSpec[]): void {
@@ -213,32 +331,4 @@ function validateDag(tasks: AgentTaskSpec[]): void {
     visited.add(id);
   };
   for (const task of tasks) visit(task.id);
-}
-
-async function requireRun(runId: string): Promise<AgentRun> {
-  const run = await getAgentRun(runId);
-  if (!run) throw new Error(`Agent run not found: ${runId}`);
-  return run;
-}
-
-async function saveRun(run: AgentRun): Promise<void> {
-  const runs = await listAgentRuns();
-  const index = runs.findIndex((item) => item.id === run.id);
-  if (index === -1) runs.unshift(run);
-  else runs[index] = run;
-  await saveRuns(runs);
-}
-
-async function saveRuns(runs: AgentRun[]): Promise<void> {
-  const file = runsFile();
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, `${JSON.stringify(runs, null, 2)}\n`, { mode: 0o600 });
-}
-
-function runsFile(): string {
-  return path.join(getAppPaths().appDataDir, "agent-runs.json");
-}
-
-function quoteShellArgument(value: string): string {
-  return `"${value.replace(/"/g, "\\\"")}"`;
 }

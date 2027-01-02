@@ -1,3 +1,11 @@
+import fs from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+import os from "node:os";
+
+const root = await fs.mkdtemp(path.join(os.tmpdir(), "codex-manager-profile-create-"));
+process.env.CODEX_PROFILE_MANAGER_HOME_OVERRIDE = root;
+process.env.CODEX_HOME = path.join(root, ".codex");
 const profileName = `Win Profile Create Smoke ${Date.now()}`;
 const { createProfile, listProfiles, permanentlyDeleteProfile } = await import("../dist-electron/main/profile-service.js");
 
@@ -11,7 +19,7 @@ try {
       displayName: "Smoke Proxy",
       baseUrl: "https://proxy.example.com/v1",
       model: "gpt-5.2",
-      apiKey: "sk-test-windows-profile-create-smoke",
+      apiKey: randomUUID(),
       reasoningEffort: "medium"
     }
   });
@@ -27,6 +35,8 @@ try {
 } catch (error) {
   await cleanupProfilesByName(profileName);
   throw error;
+} finally {
+  await fs.rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
 }
 
 async function cleanupProfilesByName(name) {

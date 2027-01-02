@@ -40,16 +40,18 @@ Codex 多开助手将这些操作整理成了可视化创建流程。
 - 支持应用内检查、下载和安装更新。
 - API Key 本地加密保存，不进入诊断信息。
 - 保留 Codex 全局状态、新增项目和历史对话，重启后不会被重复初始化。
+- 在 [协作与工具](WORKSPACE.zh-CN.md) 中扫描、安装、更新和启停 Skills 与 MCP，比较配置并选择性同步，支持预览与撤销。
+- 自定义多 Agent 角色和依赖，按并发上限调度独立 Git 工作树中的任务，支持审批、暂停、取消与重试。
 
 ## 系统支持
 
 | 系统 | 安装包 | 发布状态 |
 | --- | --- | --- |
-| macOS Apple Silicon | arm64、universal | 已使用 Developer ID 签名并完成 Apple 公证 |
-| macOS Intel | x64、universal | 已使用 Developer ID 签名并完成 Apple 公证 |
-| Windows x64 | 安装版、便携版 | 已提供，当前暂未签名 |
+| Windows x64 | 安装版、便携版 | 未签名 |
+| Windows ARM64 | 安装版、便携版 | 未签名，在 Windows x64 上交叉构建 |
+| macOS | 源码构建 | 本次没有提供已签名和公证的 macOS 包 |
 
-请从 [Latest Release](https://github.com/JqyModi/codex-multi-launcher/releases/latest) 下载适合当前设备的版本。
+请从[最新发布](https://github.com/741-xiao/smooth-codex-app-cloner/releases/latest)下载安装包和 SHA-256 校验清单。在 Windows 的 **设置 → 系统 → 系统信息 → 系统类型** 中确认处理器架构。需要安装时选择 Setup，免安装使用时选择 Portable。
 
 ## 三种使用方式
 
@@ -127,7 +129,7 @@ npm run verify:release-candidate:mac:arm64:latest
 
 ## 问题反馈
 
-请通过 [GitHub Issues](https://github.com/JqyModi/codex-multi-launcher/issues) 反馈 Bug 和功能建议。建议附带应用版本、操作系统、Codex / ChatGPT 版本、登录方式、复现步骤和 App 内复制的诊断信息。
+请通过 [GitHub Issues](https://github.com/741-xiao/smooth-codex-app-cloner/issues) 反馈问题和功能建议。请注明应用版本、操作系统、登录方式和复现步骤。如需附上诊断信息，请先移除敏感内容。
 
 ## 声明
 

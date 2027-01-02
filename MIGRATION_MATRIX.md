@@ -39,11 +39,11 @@ provide feature parity.
 | Service | Electron status | Tauri status | Test |
 | --- | --- | --- | --- |
 | Git Worktree | Implemented in `worktree-service.ts` | Missing | Electron `verify:platform-services` passes |
-| Agent DAG and approval | Implemented in `agent-scheduler.ts` | Missing | WAITING_APPROVAL flow passes in Electron |
+| Agent DAG and approval | Custom roles, dependency scheduling, bounded concurrency, worktrees, approval, pause, stop and retry | Missing | `verify:agents`, `verify:workspace-ui` and `verify:codex-workspace` |
 | Sessions/export | Implemented in `session-service.ts` | Missing | Index/export passes in Electron |
 | Metrics | Implemented in `metrics-service.ts` | Missing | Snapshot passes in Electron |
 | App Server telemetry | Implemented in `app-server-telemetry.ts` | Missing | Secret redaction and P50/P95 aggregation pass in Electron |
-| Skills/MCP | Implemented in `skills-service.ts` | Missing | Discovery passes in Electron |
+| Skills/MCP | Discovery, scoped installation, updates, switches, dependency checks, comparison, selective sync and recovery | Missing | `verify:tools`, `verify:workspace-ui` and `verify:codex-workspace` |
 | Config editor | Implemented in `config-service.ts` | Missing | Backup and validation pass in Electron |
 
 ## Original requirement coverage

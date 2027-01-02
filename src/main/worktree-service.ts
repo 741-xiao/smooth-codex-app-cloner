@@ -2,13 +2,22 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { getAppPaths } from "./paths.js";
+import { inside } from "./managed-paths.js";
 import type { CommitWorktreeInput, CreateWorktreeInput, MergeWorktreeInput, RemoveWorktreeInput, WorktreeDiffInput, WorktreeInfo } from "../shared/types.js";
 
 const execFileAsync = promisify(execFile);
 
+export async function repositoryHead(repositoryPath: string): Promise<{ root: string; hash: string }> {
+  const directory = await ensureRepository(repositoryPath);
+  const root = path.resolve((await runGit(["-C", directory, "rev-parse", "--show-toplevel"])).trimEnd());
+  const hash = (await runGit(["-C", root, "rev-parse", "--verify", "HEAD^{commit}"])).trim();
+  return { root, hash };
+}
+
 export async function listWorktrees(repositoryPath: string): Promise<WorktreeInfo[]> {
   const root = await ensureRepository(repositoryPath);
-  const { stdout } = await execFileAsync("git", ["-C", root, "worktree", "list", "--porcelain"], { maxBuffer: 1024 * 1024 * 4 });
+  const { stdout } = await execFileAsync("git", ["-C", root, "worktree", "list", "--porcelain", "-z"], { maxBuffer: 1024 * 1024 * 4 });
   return parseWorktreeList(stdout);
 }
 
@@ -22,6 +31,7 @@ export async function createWorktree(input: CreateWorktreeInput): Promise<Worktr
   await fs.mkdir(path.dirname(target), { recursive: true });
   const args = ["-C", root, "worktree", "add"];
   if (input.createBranch) {
+    if (input.startPoint?.trim().startsWith("-")) throw new Error("Invalid Git starting point.");
     args.push("-b", branch, target, input.startPoint?.trim() || "HEAD");
   } else {
     args.push(target, branch);
@@ -33,14 +43,17 @@ export async function createWorktree(input: CreateWorktreeInput): Promise<Worktr
   return result;
 }
 
-export async function removeWorktree(input: RemoveWorktreeInput): Promise<{ ok: true }> {
+export async function removeWorktree(input: RemoveWorktreeInput, protectIgnored = false): Promise<{ ok: true }> {
   const root = await ensureRepository(input.repositoryPath);
   const target = path.resolve(input.worktreePath);
+  if (!protectIgnored && inside(path.join(getAppPaths().appDataDir, "agent-worktrees"), target)) {
+    throw new Error("Use the owning Agent task to archive this worktree.");
+  }
   const trees = await listWorktrees(root);
   const match = trees.find((item) => samePath(item.path, target));
   if (!match) throw new Error(`Worktree is not registered: ${target}`);
   if (!input.force) {
-    const status = await runGit(["-C", target, "status", "--porcelain"]);
+    const status = await runGit(["-C", target, "status", "--porcelain", "--untracked-files=all", ...(protectIgnored ? ["--ignored"] : [])]);
     if (status.trim()) throw new Error("Worktree has uncommitted changes. Review or commit them before removal.");
   }
   await runGit(["-C", root, "worktree", "remove", ...(input.force ? ["--force"] : []), target]);
@@ -52,6 +65,7 @@ export async function getWorktreeDiff(input: WorktreeDiffInput): Promise<string>
   const args = ["-C", root, "diff"];
   if (input.staged) args.push("--cached");
   const { stdout } = await execFileAsync("git", args, { maxBuffer: 1024 * 1024 * 8 });
+  if (input.staged) return stdout;
   const status = await runGit(["-C", root, "status", "--porcelain"]);
   const untracked = status.split(/\r?\n/).filter((line) => line.startsWith("?? ")).map((line) => `Untracked: ${line.slice(3)}`);
   return [stdout.trimEnd(), ...untracked].filter(Boolean).join("\n") + (stdout || untracked.length ? "\n" : "");
@@ -96,7 +110,7 @@ async function runGit(args: string[]): Promise<string> {
 }
 
 function parseWorktreeList(raw: string): WorktreeInfo[] {
-  const records = raw.split(/\r?\n\r?\n/).map((block) => block.split(/\r?\n/).filter(Boolean));
+  const records = raw.split("\0\0").map((block) => block.split("\0").filter(Boolean));
   return records.flatMap((lines) => {
     const values = new Map(lines.map((line) => {
       const index = line.indexOf(" ");
@@ -117,5 +131,5 @@ function parseWorktreeList(raw: string): WorktreeInfo[] {
 }
 
 function samePath(left: string, right: string): boolean {
-  return path.resolve(left).toLowerCase() === path.resolve(right).toLowerCase();
+  return !path.relative(left, right);
 }

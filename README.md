@@ -40,16 +40,18 @@ Codex Multi Launcher turns those workflows into a guided desktop interface.
 - Check for updates and install supported releases from inside the app.
 - Encrypt API keys locally and exclude them from diagnostics.
 - Preserve Codex global state, project lists, and conversation history across restarts.
+- Scan, install, update, enable and compare Skills and MCP servers. Preview selected changes, sync across profiles and undo changes.
+- Schedule agents with custom roles, dependencies, bounded concurrency and independent Git worktrees. Approve, pause, cancel and retry tasks. See the [workspace guide in Chinese](WORKSPACE.zh-CN.md).
 
 ## Platform Support
 
 | Platform | Packages | Distribution status |
 | --- | --- | --- |
-| macOS Apple Silicon | arm64 and universal | Developer ID signed and notarized |
-| macOS Intel | x64 and universal | Developer ID signed and notarized |
-| Windows x64 | installer and portable | Available; currently unsigned |
+| Windows x64 | Installer and portable | Unsigned |
+| Windows ARM64 | Installer and portable | Unsigned, cross-compiled on Windows x64 |
+| macOS | Source build | No signed or notarized macOS package in this release |
 
-Download packages from the [latest release](https://github.com/JqyModi/codex-multi-launcher/releases/latest).
+Download packages and the SHA-256 manifest from the [latest release](https://github.com/741-xiao/smooth-codex-app-cloner/releases/latest). Choose the architecture shown under **Settings → System → About → System type**. Use Setup to install or Portable to run without installing.
 
 ## Authentication Modes
 
@@ -130,7 +132,7 @@ Please do not include API keys, account cookies, or private conversation content
 
 ## Feedback
 
-Use [GitHub Issues](https://github.com/JqyModi/codex-multi-launcher/issues) for bug reports and feature requests. Helpful reports include the app version, operating system, Codex / ChatGPT version, profile authentication mode, reproduction steps, and diagnostics copied from the app.
+Use [GitHub Issues](https://github.com/741-xiao/smooth-codex-app-cloner/issues) for bug reports and feature requests. Include the app version, operating system, login method and steps to reproduce the problem. Remove sensitive details from any diagnostics before sharing them.
 
 ## Disclaimer
 

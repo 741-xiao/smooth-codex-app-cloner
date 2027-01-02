@@ -1,6 +1,6 @@
 {
   "name": "codex-profile-manager",
-  "version": "0.1.9",
+  "version": "0.2.0",
   "private": true,
   "description": "Desktop utility for creating isolated Codex App windows with separate API provider profiles.",
   "main": "dist-electron/main/index.js",
@@ -52,6 +52,10 @@
     "verify:profile-permissions": "npm run build:main && node scripts/verify-profile-permissions.mjs",
     "verify:skydive-router": "npm run build:main && node scripts/verify-skydive-router.mjs",
     "verify:platform-services": "npm run build:main && node scripts/verify-platform-services.mjs",
+    "verify:tools": "npm run build:main && node scripts/verify-tool-manager.mjs",
+    "verify:agents": "npm run build:main && node scripts/verify-agent-scheduler.mjs",
+    "verify:workspace-ui": "npm run build && node scripts/verify-workspace-ui.mjs",
+    "verify:codex-workspace": "npm run build:main && node scripts/verify-codex-workspace.mjs",
     "verify:provider-test": "npm run build:main && node scripts/verify-provider-test.mjs",
     "verify:subscription-auth": "npm run build:main && node scripts/verify-subscription-auth.mjs",
     "verify:subscription-profile": "npm run build:main && node scripts/verify-subscription-profile-create.mjs",
@@ -67,12 +71,18 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
+    "cross-spawn": "^7.0.6",
     "electron-updater": "^6.8.11",
+    "js-yaml": "^4.3.2",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "toml-eslint-parser": "^1.0.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/cross-spawn": "^6.0.6",
+    "@types/js-yaml": "^4.0.9",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -82,6 +92,7 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "javascript-obfuscator": "^5.12.3",
+    "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "wait-on": "^9.5.1"

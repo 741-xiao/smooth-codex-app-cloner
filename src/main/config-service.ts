@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { findProfile } from "./registry.js";
+import { withConfigLock } from "./fs-utils.js";
 import type { ConfigDocument, WriteConfigInput } from "../shared/types.js";
 
 export async function readConfig(profileId: string): Promise<ConfigDocument> {
@@ -12,6 +13,10 @@ export async function readConfig(profileId: string): Promise<ConfigDocument> {
 }
 
 export async function writeConfig(input: WriteConfigInput): Promise<ConfigDocument> {
+  return withConfigLock(input.profileId, () => saveConfig(input));
+}
+
+async function saveConfig(input: WriteConfigInput): Promise<ConfigDocument> {
   const profile = await requireProfile(input.profileId);
   if (input.content.length > 1024 * 1024) throw new Error("config.toml is limited to 1 MB.");
   if (/\0/.test(input.content)) throw new Error("config.toml contains an invalid character.");

@@ -20,8 +20,6 @@ body {
 
 body {
   margin: 0;
-  min-width: 1040px;
-  min-height: 680px;
   background:
     radial-gradient(circle at 78% 0%, rgb(232 247 250 / 70%), transparent 34%),
     radial-gradient(circle at 18% 8%, rgb(255 248 223 / 70%), transparent 28%),
@@ -46,7 +44,6 @@ code {
   display: grid;
   grid-template-columns: 260px 1fr;
   height: 100vh;
-  min-height: 680px;
   overflow: hidden;
 }
 

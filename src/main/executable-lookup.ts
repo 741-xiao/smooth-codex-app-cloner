@@ -74,10 +74,28 @@ async function findExecutableCandidates(command: string): Promise<string[]> {
 async function isExecutableFile(candidatePath: string): Promise<boolean> {
   try {
     await fs.access(candidatePath, fs.constants.X_OK);
-    return true;
+    return (await fs.stat(candidatePath)).isFile();
   } catch {
     return false;
   }
+}
+
+/** Passive checks for user-supplied MCP commands. Never invoke them to detect a version. */
+export async function locateExecutable(command: string): Promise<string | null> {
+  if (path.isAbsolute(command)) {
+    return !command.startsWith("\\\\") && await isExecutableFile(command) ? command : null;
+  }
+  if (!/^[\w.+-]+$/.test(command)) return null;
+  const suffixes = process.platform === "win32" && !/\.(exe|cmd|bat|com)$/i.test(command)
+    ? [".exe", ".cmd", ".bat", ".com"] : [""];
+  for (const directory of defaultExecutablePathEnv().split(path.delimiter)) {
+    if (!path.isAbsolute(directory) || directory.startsWith("\\\\")) continue;
+    for (const suffix of suffixes) {
+      const candidate = path.join(directory, command + suffix);
+      if (await isExecutableFile(candidate)) return candidate;
+    }
+  }
+  return null;
 }
 
 function uniquePathEntries(entries: string[]): string[] {

@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
-import { ensureDir, pathExists } from "./fs-utils.js";
+import { ensureDir, pathExists, withConfigLock } from "./fs-utils.js";
 import { getDefaultCodexHome, getRuntimePlatform } from "./paths.js";
 import type { ConfigBackupInfo, ManagedProfile, RestoreConfigBackupResult, SessionHistorySyncInput, SessionHistorySyncResolvedSource, SessionHistorySyncScope } from "../shared/types.js";
 
@@ -1031,7 +1031,7 @@ function normalizeProfileSpecificConfig(config: string, profile: ManagedProfile)
     .replace(/^SKY_CUA_SERVICE_PATH = .+$/m, `SKY_CUA_SERVICE_PATH = ${tomlString(computerUseServicePath)}`);
 }
 
-function mergeManagedConfig(config: string, profile: ManagedProfile): string {
+export function mergeManagedConfig(config: string, profile: ManagedProfile): string {
   const preservedWorkspaceSettings = extractSandboxWorkspaceSettings(config);
   const cleanedConfig = rewriteInheritedProfilePaths(
     removeProviderOverride(
@@ -1111,6 +1111,10 @@ export async function listConfigBackups(profile: ManagedProfile): Promise<Config
 }
 
 export async function writeCodexConfig(profile: ManagedProfile, options: { inheritDefaultConfig?: boolean; preserveExistingConfig?: boolean } = {}): Promise<string> {
+  return withConfigLock(profile.id, () => writeProfileConfig(profile, options));
+}
+
+async function writeProfileConfig(profile: ManagedProfile, options: { inheritDefaultConfig?: boolean; preserveExistingConfig?: boolean }): Promise<string> {
   await ensureDir(profile.paths.codexHome);
   await backupCodexConfig(profile, "before profile manager config write");
   const configPath = path.join(profile.paths.codexHome, "config.toml");
@@ -1223,6 +1227,10 @@ function shouldSkipInheritedPath(sourcePath: string): boolean {
 }
 
 export async function restoreConfigBackup(profile: ManagedProfile, backupPath: string): Promise<RestoreConfigBackupResult> {
+  return withConfigLock(profile.id, () => restoreProfileConfig(profile, backupPath));
+}
+
+async function restoreProfileConfig(profile: ManagedProfile, backupPath: string): Promise<RestoreConfigBackupResult> {
   const backupRoot = path.resolve(profile.paths.codexHome, "profile-manager-backups");
   const resolvedBackupPath = path.resolve(backupPath);
   if (!resolvedBackupPath.startsWith(`${backupRoot}${path.sep}`)) {

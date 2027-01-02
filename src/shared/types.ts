@@ -436,6 +436,7 @@ export interface CodexApi {
   getDiagnosticsReport(): Promise<DiagnosticsReport>;
   pickCodexAppPath(): Promise<string | null>;
   pickLauncherDirectory(): Promise<string | null>;
+  pickWorkspaceDirectory(kind: "project" | "skill"): Promise<string | null>;
   revealPath(path: string): Promise<{ ok: true }>;
   listProfiles(includeDeleted?: boolean): Promise<ManagedProfile[]>;
   listConfigBackups(profileId: string): Promise<ConfigBackupInfo[]>;
@@ -476,6 +477,9 @@ export interface CodexApi {
   getAgentRun(runId: string): Promise<AgentRun | null>;
   approveAgentTask(runId: string, taskId: string): Promise<AgentRun>;
   rejectAgentTask(runId: string, taskId: string): Promise<AgentRun>;
+  retryAgentTask(runId: string, taskId: string): Promise<AgentRun>;
+  controlAgentTask(runId: string, taskId: string, action: "pause" | "resume" | "cancel"): Promise<AgentRun>;
+  manageAgentWorktree(runId: string, taskId: string, action: "archive" | "restore"): Promise<AgentRun>;
   listSessions(input?: ListSessionsInput): Promise<SessionSummary[]>;
   exportSession(input: ExportSessionInput): Promise<{ path: string }>;
   getMetricsSnapshot(): Promise<MetricsSnapshot>;
@@ -483,11 +487,16 @@ export interface CodexApi {
   getAppServerTelemetrySnapshot(): Promise<AppServerTelemetrySnapshot>;
   listSkills(input?: ListSkillsInput): Promise<SkillInfo[]>;
   listMcpServers(input?: ListMcpServersInput): Promise<McpServerInfo[]>;
+  inspectTools(source: ToolSource): Promise<ToolInventory>;
+  previewToolChange(request: ToolChangeRequest): Promise<ToolPreview>;
+  applyToolChange(previewId: string): Promise<ToolCheckpoint>;
+  restoreToolChange(profileId: string, checkpointId: string): Promise<void>;
   readConfig(profileId: string): Promise<ConfigDocument>;
   writeConfig(input: WriteConfigInput): Promise<ConfigDocument>;
 }
 
-export type AgentRunState = "PENDING" | "READY" | "RUNNING" | "WAITING_APPROVAL" | "PAUSED" | "SUCCESS" | "FAILED" | "CANCELED";
+export type AgentRunState = "PENDING" | "READY" | "RUNNING" | "WAITING_APPROVAL" | "PAUSED" | "CANCELING" | "SUCCESS" | "FAILED" | "CANCELED";
+export type AgentTaskState = AgentRunState | "BLOCKED";
 
 export interface AgentTaskSpec {
   id: string;
@@ -495,14 +504,20 @@ export interface AgentTaskSpec {
   prompt: string;
   dependsOn?: string[];
   role?: string;
-  profileId?: string;
-  worktreePath?: string;
-  command?: string;
+  profileId: string;
+  isolated?: boolean;
   requiresApproval?: boolean;
+  shareResults?: boolean;
 }
 
 export interface AgentTaskRecord extends AgentTaskSpec {
-  state: AgentRunState;
+  state: AgentTaskState;
+  attempts: number;
+  approved: boolean;
+  pauseRequested?: boolean;
+  worktreePath?: string;
+  worktreeBranch?: string;
+  archived?: boolean;
   startedAt: string | null;
   finishedAt: string | null;
   exitCode: number | null;
@@ -519,12 +534,18 @@ export interface AgentRun {
   finishedAt: string | null;
   projectPath: string;
   tasks: AgentTaskRecord[];
+  maxParallel: number;
+  dispatchPaused?: boolean;
+  savePending?: boolean;
+  baseCommit?: string;
+  legacy?: boolean;
 }
 
 export interface CreateAgentRunInput {
   name: string;
   projectPath: string;
   tasks: AgentTaskSpec[];
+  maxParallel?: number;
 }
 
 export interface WorktreeInfo {
@@ -647,6 +668,82 @@ export interface McpServerInfo {
 
 export interface ListMcpServersInput {
   profileId?: string;
+}
+
+export type ToolSource = { kind: "profile"; profileId: string } | { kind: "default" } | { kind: "shared" };
+export interface McpOptions {
+  startup_timeout_sec?: number;
+  tool_timeout_sec?: number;
+  required?: boolean;
+}
+export type McpDefinition = (
+  | { transport: "stdio"; command: string; args: string[]; envVars: string[] }
+  | { transport: "http"; url: string; bearerTokenEnvVar?: string }
+  | { transport: "npm"; package: string; version: string; args: string[]; envVars: string[] }
+) & { options?: McpOptions };
+
+export interface ToolCheck {
+  label: string;
+  status: "ok" | "missing" | "unknown";
+}
+
+export interface ToolEntry {
+  key: string;
+  kind: "skill" | "mcp";
+  name: string;
+  description: string;
+  version?: string;
+  enabled: boolean;
+  digest: string;
+  path?: string;
+  definition?: McpDefinition;
+  fields: string[];
+  checks: ToolCheck[];
+  blockedReason?: string;
+  toggleBlocked?: boolean;
+}
+
+export interface ToolCheckpoint {
+  id: string;
+  createdAt: string;
+  keys: string[];
+  interrupted?: boolean;
+}
+
+export interface ToolInventory {
+  source: ToolSource;
+  entries: ToolEntry[];
+  warnings: string[];
+  checkpoint?: ToolCheckpoint;
+}
+
+export type ToolChange =
+  | { kind: "skill"; directory: string; replaceKey?: string }
+  | { kind: "mcp"; name: string; definition: McpDefinition; replace: boolean }
+  | { kind: "toggle"; key: string; enabled: boolean }
+  | { kind: "sync"; source: ToolSource; keys: string[] };
+
+export interface ToolChangeRequest {
+  profileId: string;
+  change: ToolChange;
+}
+
+export interface ToolPreview {
+  id: string;
+  profileId: string;
+  items: Array<{
+    key: string;
+    action: "install" | "update" | "enable" | "disable";
+    before: string;
+    after: string;
+    previousMcp?: McpDefinition;
+    nextMcp?: McpDefinition;
+    skillSource?: string;
+    files?: { added: number; changed: number; removed: number };
+    fileChanges?: Array<{ action: "added" | "changed" | "removed"; path: string }>;
+    checks: ToolCheck[];
+  }>;
+  packages: string[];
 }
 
 export interface ConfigDocument {

@@ -25,6 +25,23 @@
 | Tauri 2 environment | Pass | `npm run verify:tauri`, Rust/MSVC/WebView2 detected |
 | Unsigned NSIS/MSI build | Pass | `npm run tauri:build`, `npm run verify:tauri-bundles` |
 
+## Electron workspace checks
+
+The [workspace guide](WORKSPACE.zh-CN.md) documents the supported sources,
+confirmation boundaries, recovery flow and commands.
+
+| Check | Evidence |
+| --- | --- |
+| Tool previews, selective sync, stale edits, interruption and undo | `npm run verify:tools` |
+| Public npm package install, version upgrade and rollback | `npm run verify:tools -- --network` |
+| Task queue, process cancellation, Git worktrees and storage failures | `npm run verify:agents` with isolated test processes |
+| Actual CLI discovery, strict config and execution protocol | `npm run verify:codex-workspace` with a loopback Responses endpoint |
+| Electron renderer, preload and main-process integration | `npm run verify:workspace-ui` with test-only dialog responses |
+
+These checks use independent temporary profiles. They do not require a paid
+model call or a personal login. The npm check installs a public package with
+lifecycle scripts disabled and does not run that package.
+
 ## P0 evidence boundary
 
 The two-profile check uses temporary profile roots and a test Provider key. It
